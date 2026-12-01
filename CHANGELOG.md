@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.41.1 (2026-11-30)
+
+**dapp-builder: warn about per-contract outbound bandwidth budgets and throttling (freenet-core#5057).**
+
+- `skills/dapp-builder/SKILL.md`: extend rule 5 and the "Where to read" table to note zero-demand cost-pressure eviction (#4861), upcoming per-contract outbound bandwidth budgets (#5057), and not storing frequently updated live data in web container contracts.
+- `skills/dapp-builder/references/contract-patterns.md`: add "Outbound Bandwidth Budgets and Throttling" explaining token-bucket pacing/coalescing, the three common triggers, and how to diagnose throttled propagation instead of mistaking it for a core bug.
+- `skills/dapp-builder/references/web-container-contract.md`: warn explicitly against republishing multi-MB web containers for live dynamic data and cross-reference `contract-patterns.md`.
+
 ## 1.41.0 (2026-11-24)
 
 **release: ship an exact soaked commit; no merge freeze (freenet-core#6362).**
