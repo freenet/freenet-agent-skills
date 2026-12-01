@@ -217,6 +217,13 @@ including peers where nobody has opened it, each time you publish. Size times
 publish rate times hosts is the bandwidth your site costs the network, and the
 peers paying for it are other people's machines.
 
+**Never store frequently changing live data inside a web container.** Keep the
+web container strictly for static UI code and assets, and put live data
+(dashboards, feeds, indexes, metrics) in separate compact data contracts with
+real deltas. Repeatedly republishing a multi-MB web container will exhaust
+peers' per-contract outbound bandwidth budgets (freenet-core#5057), causing
+nodes to pace and coalesce broadcasts so updates propagate slowly.
+
 So keep the site small and keep what changes apart from what doesn't.
 
 1. **Find what is big and stable.** List the build output by size. The usual

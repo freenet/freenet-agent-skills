@@ -121,6 +121,38 @@ digests disagree, and it sets the floor for how cheaply a peer can be brought up
     copy, and a stranded generation keeps costing anti-entropy bandwidth (freenet-core#5158).
     Keep a registry of past generations and batch summary changes.
 
+### Outbound Bandwidth Budgets and Throttling
+
+Nodes protect their own upload bandwidth by bounding how much any single contract can put on
+the wire. Design your contract and update rate for those limits from v1:
+
+- **Per-contract outbound byte budget (freenet-core#5057):** Each node tracks outbound
+  broadcast bytes per contract with a token bucket (a burst allowance for normal interactive
+  spikes or initial syncs, plus a sustained refill rate scaled to the node's configured upload
+  cap). This applies **regardless of subscriber count** and regardless of whether the contract
+  labels its payload a "delta" or full state. When a contract exhausts its bucket, peers do not
+  drop the contract or lose updates: they **defer and coalesce** pending broadcasts until
+  tokens refill. The contract still converges, but propagation slows down noticeably.
+- **Cost-pressure eviction (freenet-core#4861):** Heavy contracts with no local or downstream
+  subscribers can be evicted outright under sustained broadcast or CPU load.
+
+The three patterns that trip throttling in production are:
+
+1. **Whole-state or oversized deltas:** `get_state_delta` ignoring the peer summary or shipping
+   multi-hundred-KB / multi-MB diffs on frequent updates.
+2. **Non-converging merges:** `update_state` returning `changed = true` repeatedly on identical
+   or cycling states, keeping fan-out spinning forever.
+3. **Using a web container for live data:** Republishing a multi-MB web container contract for
+   frequently changing dashboards, feeds, or indexes instead of keeping the UI static and
+   putting dynamic data in compact data contracts (see `web-container-contract.md` → "Split a
+   large or frequently updated site").
+
+**Troubleshooting slow propagation:** If updates for your contract take seconds or minutes to
+reach peers while other contracts (such as River) propagate normally, do not assume a core
+networking bug. First check your contract's per-update delta size, update frequency, and
+`fdev verify-merge` diagnostics: per-contract budget pacing is the expected node behavior when
+a contract exceeds its sustained outbound share.
+
 ## Merge Law Requirements
 
 `update_state` is the merge: core applies an incoming full state as
