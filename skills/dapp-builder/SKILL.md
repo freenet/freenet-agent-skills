@@ -54,12 +54,12 @@ not present it as an official Freenet client without the Freenet Project's appro
    they have converged by comparing bytes.
 5. `get_state_delta` to an up-to-date peer returns an empty delta, never anything near state
    size, and a summary must be far smaller than the state. Test convergence through
-   `summarize` / `delta` / `apply`. Nodes enforce per-contract outbound bandwidth budgets
-   (freenet-core#5057) regardless of subscriber count and cost-pressure eviction on unsubscribed
-   heavy contracts (freenet-core#4861): excessive broadcast bytes cause peers to pace and
-   coalesce updates (slow propagation, not a core bug). Never store frequently updated live
-   data inside a web container contract (`contract-patterns.md` → "Outbound Bandwidth Budgets
-   and Throttling").
+   `summarize` / `delta` / `apply`. Core already enforces cost-pressure eviction on zero-demand
+   heavy contracts (no subscribers and no recent genuine reads/writes, freenet-core#4861) and is
+   rolling out per-contract outbound bandwidth budgets regardless of subscriber count
+   (freenet-core#5057), which pace and coalesce updates when exceeded (slow propagation, not a
+   core bug). Never store frequently updated live data inside a web container contract
+   (`contract-patterns.md` → "Outbound Bandwidth Budgets and Throttling").
 6. Every field in state must be covered by a cryptographic signature, because peers can edit
    anything unsigned. Test that tampering with each signed field fails verification.
 7. `validate_state` must reach the same verdict on the same bytes forever. Reading another
@@ -131,7 +131,7 @@ All paths are under `references/`.
 
 | Task | Read |
 |---|---|
-| Design contract state; `ContractInterface`, composable state, summaries, deltas, record identity | `contract-patterns.md` |
+| Design contract state; `ContractInterface`, composable state, summaries, deltas, bandwidth budgets, throttling, record identity | `contract-patterns.md` |
 | Make a merge lawful by construction; caps, removals, work bounds, summary distinctness | `merge-law-compliance.md` |
 | Signatures, replay protection, time, related contracts, tombstones, illegal-material removal, user reports, caps, state size, wire-format stability | `state-authorization-patterns.md` |
 | User-facing identifiers | `identity-and-addressing.md` |
