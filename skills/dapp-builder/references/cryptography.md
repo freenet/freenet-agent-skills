@@ -128,8 +128,8 @@ Budget state for these sizes from the start (`contract-patterns.md` on state siz
 - **When the output must be reproducible** (River's chat delegate derives everything from its
   inputs so that every run produces identical bytes), derive the 32-byte encapsulation seed
   with BLAKE3 `derive_key` from a secret, the recipient's key **and a per-message or
-  per-version input**. Then call `ml-kem`'s `encapsulate_deterministic`, which is only
-  exported with the `hazmat` feature and documented as test-only. Use it only this way, with a
+  per-version input**. Then call `ml-kem`'s `encapsulate_deterministic`, which is
+  documented only with the `hazmat` feature and described there as test-only. Use it only this way, with a
   uniform 32-byte seed that never repeats across recipients or messages. A repeated seed gives
   the same shared secret twice, and with it the same symmetric key.
 
