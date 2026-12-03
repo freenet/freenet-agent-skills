@@ -107,9 +107,11 @@ has to exist somewhere for signature verification — that somewhere is state, a
 the `address_of` check is what keeps it trustless.
 
 **Which key does the address commit to?** Derive the address from the
-**long-term identity (signing) key only**, even when the identity has several
+**long-term identity signing keys only**, even when the identity has several
 keys — a post-quantum identity has at least an ML-DSA signing key and an ML-KEM
-encapsulation key. Store the other keys as ordinary state fields signed by the
+encapsulation key. A hybrid identity (Ed25519 + ML-DSA, see `cryptography.md`)
+commits to the whole set of signing keys: hash a domain string plus every
+algorithm-tagged signing key, so neither half can be swapped on its own. Store the other keys as ordinary state fields signed by the
 identity key, and have `validate_state` reject any state where that signature is
 missing or invalid (see `state-authorization-patterns.md`). They are then bound
 to the identity transitively, and — because they are not baked into the address
@@ -136,7 +138,12 @@ is infeasible.**
 | 16 (128 bits) | ~22 | Infeasible | **Default for anything someone could profit from impersonating** |
 
 Default to **16 bytes**. Go shorter only when the identity is genuinely
-low-stakes, and document the choice. (For comparison, Delta's `AmcVD92D3U`-style
+low-stakes, and document the choice. A quantum computer does not change this
+table in practice: Grover's algorithm in theory halves the bits of a second-preimage
+search, but it does not parallelize well, and 2^64 sequential quantum hash
+evaluations are considered infeasible (the same reasoning that keeps AES-128 in
+NIST's lowest post-quantum category). Where the length is not user-facing, for
+example a hash that only lives in parameters, use the full 32 bytes. (For comparison, Delta's `AmcVD92D3U`-style
 codes are ~10 base58 characters — fine for low-value identifiers, short of the
 128-bit bar for anything an attacker would pay to impersonate.)
 
@@ -179,7 +186,8 @@ locally and never travels.
 
 ## Checklist
 
-- [ ] User-facing identifier is a short hash of the public key, not the key.
+- [ ] User-facing identifier is a short hash of the public key (of every signing
+      key, for a hybrid identity), not the key.
 - [ ] Parameters carry the short address; the full key lives in state.
 - [ ] `validate_state` rejects state whose key does not hash to the address.
 - [ ] Address truncation length chosen for second-preimage resistance (16 bytes

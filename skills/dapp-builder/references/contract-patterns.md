@@ -286,6 +286,8 @@ impl SignedMessage {
 }
 ```
 
+The example uses Ed25519 alone for brevity. New contracts should verify a hybrid Ed25519 + ML-DSA signature set with algorithm tags; see `cryptography.md`.
+
 When adding new fields to signed structs, include them in the signing bytes immediately. If old data has signatures that do not cover the new field, use versioned signatures, and accept the old version only with the new field at its default. A contract cannot tell an old record from a new one shaped to look old, so the default must carry no power.
 
 ```rust

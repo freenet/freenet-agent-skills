@@ -1,0 +1,131 @@
+# Choosing Cryptographic Algorithms
+
+Which algorithms to use in contracts, delegates and UIs, and how to store keys, signatures
+and ciphertexts so the algorithm can change later. Current as of December 2026; the plan for
+the Freenet ecosystem is tracked in freenet-core#6561.
+
+## Why this matters now
+
+A large enough quantum computer breaks X25519, Ed25519, ECDSA/secp256k1 and RSA. It does not
+break AES-256, ChaCha20 or 256-bit hashes such as BLAKE3 and SHA-256. A March 2026 estimate
+(arXiv 2603.28846) puts breaking 256-bit elliptic curves below RSA-2048, at under 1,450 logical
+qubits. Two kinds of exposure follow, and Freenet apps have both:
+
+- **Harvest now, decrypt later.** Contract state is public and any peer can copy it.
+  Anything encrypted with X25519 alone and stored in state, or sent over the network, can be
+  recorded today and decrypted once such a machine exists. This exposure starts on the day you
+  publish, so new designs must not create it.
+- **Forgery.** Signatures can be forged once the machine exists. The urgency comes from
+  migration time: keys end up in contract ids, invites, URLs and shipped binaries, and moving
+  them takes years.
+
+Lattice schemes (ML-KEM, ML-DSA) also carry some uncertainty. A November 2026 theoretical
+quantum attack on module lattices is impractical at the standard sizes, but the Cryptography
+Incident Review Group (https://cirg.org/statements/1/) recommends hybrids that combine
+different kinds of math, the highest security level each application can afford, and designs
+where one algorithm can be swapped out. The rules below follow that advice.
+
+## Rules
+
+1. **Encrypt to a hybrid KEM: X25519 + ML-KEM.**
+   - Use ML-KEM-768 by default, or ML-KEM-1024 where the extra bytes don't matter.
+   - Never X25519 alone in new designs.
+   - Never ML-KEM alone either: the crates are young, and the hybrid keeps today's security
+     if one half fails.
+   - Combine the two shared secrets with a KDF whose input includes both ciphertexts and both
+     public keys, following the X-Wing / draft-irtf-cfrg-hybrid-kems construction.
+   - Never use a raw Diffie-Hellman or KEM output directly as a cipher key.
+2. **Sign with a hybrid: Ed25519 + ML-DSA-65, and the verifier requires both.**
+   - Where a forged signature cannot be undone and size does not matter, use or add SLH-DSA,
+     which depends only on hash functions. That covers update manifests, web-container
+     metadata and root or owner keys that authorize other keys.
+3. **Tag every key, signature and ciphertext with its algorithm.**
+   - Store `alg: u16 | len: u32 | bytes`, never a bare `[u8; 32]` or `[u8; 64]`.
+   - Each algorithm has one exact length; reject anything else.
+   - Store the id as a raw integer, not a serde enum, so old code can carry entries it does not
+     understand instead of failing to deserialize the whole state.
+   - The tag goes inside the signed bytes (`domain ‖ alg ‖ payload`), so a signature cannot be
+     reinterpreted under another algorithm.
+4. **The verifier decides which algorithms are required, never the signer.**
+   - The required set comes from contract parameters or owner-signed configuration.
+   - If the signer's tag chose the algorithm, an attacker would choose the weakest one.
+   - Accept at most one signature per algorithm, and ignore unknown extras.
+5. **Include verifiers for two post-quantum families**, ML-DSA and SLH-DSA, even if you
+   require only one. A contract id is the hash of its code, so adding a verifier later is a
+   re-key. If the code already has one, switching algorithms is a configuration change.
+6. **Hash the key set into the parameters; keep the keys in state.**
+   - Post-quantum keys are 1-2.6 KB, so a contract parameter or link that embeds one becomes
+     unusable.
+   - Put a domain-separated hash of the tagged signing-key set in the parameters (all
+     algorithms of a hybrid identity, not just one), and have `validate_state` check the full
+     keys in state against it.
+   - The hash and truncation rules are in `identity-and-addressing.md`. A hash binding is
+     itself unaffected by quantum computers at the lengths given there.
+7. **Use 256-bit symmetric crypto:** AES-256-GCM or (X)ChaCha20-Poly1305. Derive keys with
+   HKDF-SHA256 or BLAKE3 `derive_key`, with a context string naming the app, the purpose and
+   the version.
+8. **Never put raw keys in invites, links or QR codes.** A post-quantum invite is about 10 KB,
+   and the largest QR code holds 2,331 bytes. Share a short hash and resolve it through state,
+   as River's short room handles do (`freenet-shortkey`).
+
+## Sizes (bytes)
+
+| Algorithm | Public key | Signature or ciphertext |
+|---|---|---|
+| Ed25519 | 32 | 64 |
+| ML-DSA-44 / 65 / 87 | 1,312 / 1,952 / 2,592 | 2,420 / 3,309 / 4,627 |
+| SLH-DSA-SHA2-128s / 128f | 32 | 7,856 / 17,088 |
+| X25519 | 32 | 32 |
+| ML-KEM-768 / 1024 | 1,184 / 1,568 | 1,088 / 1,568 |
+
+Budget state for these sizes from the start (`contract-patterns.md` on state size):
+
+- A signature on every chat message turns a 200-byte message into about 3.5 KB.
+- River estimates its rooms grow about 20x under hybrid signatures.
+- Ways to reduce it: put digests of signatures in summaries (River's `member_info` does this,
+  so its anti-entropy traffic does not grow); do one KEM exchange per sender and recipient pair
+  instead of one per message; publish a member's KEM key only once they need it.
+- Re-measure work bounds and per-call time in WASM (`build-system.md`), because
+  verification costs differ from Ed25519.
+
+## Crates
+
+- **Prefer the shared Freenet crypto crate** (freenet-core#6562) once it exists. It provides
+  the tagged types, hybrid signing and hybrid KEM above, and saves each app from writing its
+  own formats.
+- **Until then, use RustCrypto `ml-kem` >= 0.3.4 and `ml-dsa` >= 0.1.2.** Earlier versions lack
+  timing and zeroization fixes. Both build for `wasm32-unknown-unknown`, and neither has been
+  audited, which is one more reason to stay hybrid.
+- **Check `slh-dsa`'s release status before pinning it.** It was still a release candidate in
+  December 2026.
+- **Don't use aws-lc-rs in contracts or delegates.** It does not build for
+  `wasm32-unknown-unknown`.
+- **Avoid the `pqcrypto-*` crates** (C bindings, stale) and pre-standard Kyber or Dilithium
+  implementations. Use the FIPS 203/204/205 versions.
+- **FN-DSA (Falcon, FIPS 206) is not final,** and its lattice basis has not been assessed
+  against the November 2026 result. Don't wait for it.
+
+## Determinism in contracts and delegates
+
+Contracts have no randomness, and must reach the same verdict on the same bytes forever
+(rule 7 in `SKILL.md`). Verification is deterministic, so this mainly affects delegates:
+
+- If every replica of a delegate must produce identical output, as River's chat delegate
+  must when it encrypts room secrets, it cannot draw fresh randomness for encapsulation.
+- Instead, derive the encapsulation randomness from a secret plus the recipient's key, with a
+  domain-separated hash, and use the crate's deterministic-encapsulation entry point.
+- Never reuse the same randomness for two recipients or two messages.
+
+## Checklist
+
+- [ ] Nothing new is encrypted to X25519 alone, nor to ML-KEM alone.
+- [ ] Signatures are hybrid. Unrecoverable-forgery cases use or add SLH-DSA.
+- [ ] Every key, signature and ciphertext carries an algorithm id and an exact length.
+- [ ] The required algorithms come from parameters or owner-signed configuration, not from
+      the signer.
+- [ ] The tag is inside the signed bytes.
+- [ ] Verifiers for both ML-DSA and SLH-DSA are in the contract.
+- [ ] Parameters hold a hash of the whole key set. Keys live in state. Invites carry short
+      hashes.
+- [ ] State, deltas and work bounds were sized and measured with post-quantum sizes.
+- [ ] Crate versions are at or above the fixed releases listed above.
