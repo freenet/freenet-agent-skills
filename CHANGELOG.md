@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - New `skills/dapp-builder/references/cryptography.md`: hybrid X25519 + ML-KEM for anything encrypted (contract state is public, so X25519-only ciphertext can be recorded now and decrypted later), hybrid Ed25519 + ML-DSA signatures with SLH-DSA where forgery is unrecoverable, algorithm-tagged keys/signatures/ciphertexts with verifier-chosen required sets, shipping verifiers for two post-quantum families, sizes, crate versions (`ml-kem` >= 0.3.4, `ml-dsa` >= 0.1.2), and deterministic encapsulation in delegates.
 - `SKILL.md`: new rule 14 (hybrid post-quantum crypto from the first release; hash the key set into parameters); later rules renumbered 15-20; "Where to read" row for `cryptography.md`.
-- `identity-and-addressing.md`: a hybrid identity's address commits to every signing key; note on quantum computers and truncated hashes.
+- `identity-and-addressing.md`: a hybrid identity's address commits to every signing key, and the `address_of` example uses a domain string over the tagged key set; note on quantum computers and truncated hashes.
 - `contract-patterns.md`: the Ed25519-only verification example points to `cryptography.md`.
 
 ## 1.41.1 (2026-11-30)

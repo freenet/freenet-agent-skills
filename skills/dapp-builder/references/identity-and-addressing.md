@@ -54,9 +54,15 @@ pattern exists for.
 /// this is a security parameter, not just a UX one.
 pub const ADDRESS_BYTES: usize = 16; // 128-bit second-preimage resistance
 
+/// Domain string: names the app, the purpose and the version.
+const ADDRESS_DOMAIN: &str = "myapp 2026-12 inbox address v1";
+
+/// `pubkey.to_tagged_bytes()` stands for the canonical encoding of the
+/// identity's algorithm-tagged signing-key set (for a hybrid identity, every
+/// signing key, e.g. Ed25519 + ML-DSA; see `cryptography.md`).
 pub fn address_of(pubkey: &VerifyingKey) -> [u8; ADDRESS_BYTES] {
-    let digest = blake3::hash(pubkey.as_bytes());
-    digest.as_bytes()[..ADDRESS_BYTES]
+    let digest = blake3::derive_key(ADDRESS_DOMAIN, &pubkey.to_tagged_bytes());
+    digest[..ADDRESS_BYTES]
         .try_into()
         .expect("slice length matches ADDRESS_BYTES")
 }
