@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.42.1 (2026-12-03)
+
+**dapp-builder: point the post-quantum guidance at `freenet-crypto` 0.1.0**, now published (freenet-core#6562).
+
+- `cryptography.md`: use `freenet-crypto` (`HYBRID_DEFAULT`, `verify_exact`, `key_set_id`, `encapsulate` with caller coins); commit `Cargo.lock`; store or hash only what `verify_exact` accepted; deterministic coins replace the `ml-kem` hazmat recipe; the signed-message framing matches the crate.
+- `identity-and-addressing.md`: the address example hashes a `VerifyingKeySet` with `key_set_id`.
+
 ## 1.42.0 (2026-12-03)
 
 **dapp-builder: post-quantum algorithm guidance (freenet-core#6561).**

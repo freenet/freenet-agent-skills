@@ -44,24 +44,25 @@ no directory, no trusted lookup.
 
 ### Contract side
 
-`VerifyingKey` below stands in for whatever long-term identity key the app uses
-— `ed25519_dalek::VerifyingKey` is only 32 bytes, but for a post-quantum
-identity it is the (kilobyte-scale) ML-DSA key, which is exactly the case this
-pattern exists for.
+The example uses `freenet_crypto::VerifyingKeySet`, the identity's tagged
+signing keys. With Ed25519 + ML-DSA-65 it is about 2 KB, which is exactly the
+case this pattern exists for.
 
 ```rust
 /// Truncation length of the address, in bytes. See "Choosing N" below —
 /// this is a security parameter, not just a UX one.
 pub const ADDRESS_BYTES: usize = 16; // 128-bit second-preimage resistance
 
+use freenet_crypto::{key_set_id, VerifyingKeySet};
+
 /// Domain string: names the app, the purpose and the version.
 const ADDRESS_DOMAIN: &str = "myapp 2026-12 inbox address v1";
 
-/// `pubkey.to_tagged_bytes()` stands for the canonical encoding of the
-/// identity's algorithm-tagged signing-key set (for a hybrid identity, every
-/// signing key, e.g. Ed25519 + ML-DSA; see `cryptography.md`).
-pub fn address_of(pubkey: &VerifyingKey) -> [u8; ADDRESS_BYTES] {
-    let digest = blake3::derive_key(ADDRESS_DOMAIN, &pubkey.to_tagged_bytes());
+/// The identity's signing keys (for a hybrid identity every one of them,
+/// e.g. Ed25519 + ML-DSA), as a `freenet_crypto::VerifyingKeySet`.
+pub fn address_of(keys: &VerifyingKeySet) -> [u8; ADDRESS_BYTES] {
+    let digest = key_set_id(ADDRESS_DOMAIN.as_bytes(), keys)
+        .expect("a non-empty domain is always accepted");
     digest[..ADDRESS_BYTES]
         .try_into()
         .expect("slice length matches ADDRESS_BYTES")
@@ -76,9 +77,9 @@ pub struct InboxParameters {
 
 #[derive(Serialize, Deserialize)]
 pub struct InboxState {
-    /// The long-term identity (signing) key the address is derived from.
-    /// Possibly large (post-quantum). Lives in state, never in parameters.
-    pub owner_pubkey: VerifyingKey,
+    /// The long-term identity (signing) keys the address is derived from.
+    /// Kilobytes (post-quantum). Lives in state, never in parameters.
+    pub owner_pubkey: VerifyingKeySet,
     pub messages: Vec<InboxMessage>,
     // ...
 }
