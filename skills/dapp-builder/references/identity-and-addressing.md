@@ -53,13 +53,15 @@ case this pattern exists for.
 /// this is a security parameter, not just a UX one.
 pub const ADDRESS_BYTES: usize = 16; // 128-bit second-preimage resistance
 
+use freenet_crypto::{key_set_id, VerifyingKeySet};
+
 /// Domain string: names the app, the purpose and the version.
 const ADDRESS_DOMAIN: &str = "myapp 2026-12 inbox address v1";
 
 /// The identity's signing keys (for a hybrid identity every one of them,
 /// e.g. Ed25519 + ML-DSA), as a `freenet_crypto::VerifyingKeySet`.
 pub fn address_of(keys: &VerifyingKeySet) -> [u8; ADDRESS_BYTES] {
-    let digest = freenet_crypto::key_set_id(ADDRESS_DOMAIN.as_bytes(), keys)
+    let digest = key_set_id(ADDRESS_DOMAIN.as_bytes(), keys)
         .expect("a non-empty domain is always accepted");
     digest[..ADDRESS_BYTES]
         .try_into()
