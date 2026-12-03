@@ -97,28 +97,34 @@ not present it as an official Freenet client without the Freenet Project's appro
     and the ghostkeys vault web-container id fallback (`building-on-other-apps.md`). On an
     existing app, grep for such constants first.
 
+14. Use hybrid post-quantum crypto from the first release. Encrypt to X25519 + ML-KEM, never
+    X25519 alone, because contract state is public and can be recorded now and decrypted later.
+    Sign with Ed25519 + ML-DSA, verifying both. Tag every key, signature and ciphertext with its
+    algorithm, and put a hash of the key set in parameters rather than the keys, which are
+    kilobytes (`cryptography.md`, `identity-and-addressing.md`).
+
 **Publishing and the UI**
 
-14. A webapp's URL is permanent while the publisher key and container WASM stay the same. Decide
+15. A webapp's URL is permanent while the publisher key and container WASM stay the same. Decide
     pin or float before the first publish; see `web-container-contract.md` → "What *does* move the
     URL". `fdev website init` once, then `fdev website publish` or `update` for each release. Do
     not build a redirect contract. Back up the signing key on day one: lose it and the site is
     frozen forever.
-15. Vendor stylesheets, fonts and scripts. The gateway's same-origin CSP blocks CDNs in
+16. Vendor stylesheets, fonts and scripts. The gateway's same-origin CSP blocks CDNs in
     production even though they work under `dx serve` and `vite dev`.
-16. Drive the UI in a real browser from the first screen, asserting the console in every flow:
+17. Drive the UI in a real browser from the first screen, asserting the console in every flow:
     strict in dev, allowlisted against the gateway. Test delegate contract access on a real node: `freenet local` never services a
     delegate's contract requests, so they silently do nothing there.
 
 **Raise with the developer before the first publish**
 
-17. Author contact and source: every dApp should show at least one of source, email or River ID.
+18. Author contact and source: every dApp should show at least one of source, email or River ID.
     If the UI has none, stop and ask. See `ui-patterns.md` → "Author Contact and Source".
-18. Illegal material: anything showing content other people published needs a way to identify
+19. Illegal material: anything showing content other people published needs a way to identify
     and remove it, or it risks delisting from Atlas and a link ban in the Freenet Official River
     room. A contract-level removal must be designed in at v1, as a tombstone. See
     `state-authorization-patterns.md` → "Removing Illegal Material".
-19. Anti-flood: if strangers can write, gate a service that spends resources per request on
+20. Anti-flood: if strangers can write, gate a service that spends resources per request on
     ghost keys. An action that must stay free, such as reporting, offers a slow proof-of-work as
     the fallback, shown after the ghost-key option. Anything else defaults to proof-of-work with a
     ghost key to skip the wait. Tell the developer that ghost keys cost users money, that money
@@ -135,6 +141,7 @@ All paths are under `references/`.
 | Make a merge lawful by construction; caps, removals, work bounds, summary distinctness | `merge-law-compliance.md` |
 | Signatures, replay protection, time, related contracts, tombstones, illegal-material removal, user reports, caps, state size, wire-format stability | `state-authorization-patterns.md` |
 | User-facing identifiers | `identity-and-addressing.md` |
+| Which algorithms to use (post-quantum, hybrids, algorithm tags, sizes, crates) | `cryptography.md` |
 | Stopping floods of keys: ghost keys and proof-of-work | `sybil-resistance.md` |
 | Write a delegate: messages, secrets, permissions, background runs | `delegate-patterns.md` |
 | Carry delegate secrets across a re-key | `delegate-migration.md` |
