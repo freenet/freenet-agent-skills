@@ -257,8 +257,8 @@ Across invocations, by count:
 
 Secret storage, per user, on a hosted-mode node:
 
-- **Quota:** a hosted node such as try.freenet.org caps each visitor's total secret
-  footprint at `--per-user-secret-quota` (default 4 MiB; try.freenet.org runs
+- **Quota:** a hosted node such as web.freenet.org caps each visitor's total secret
+  footprint at `--per-user-secret-quota` (default 4 MiB; web.freenet.org runs
   16 MiB). The cap covers every delegate and every delegate generation of that
   user on the node, not one delegate.
 - **A refused write looks generic.** The delegate sees only a failed store
