@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.43.0 (2026-12-03)
+
+**release: large-state and website check in the P2 soak.** With both nodes connected first (failing to connect fails the check), the soak peer PUTs, GETs and UPDATEs states of about 50 KB, 5 MB and 50 MB with a second node, comparing payloads by hash, publishes a test website with `fdev website` and fetches it from the second node, then deletes the large test data with a tombstone state.
+
 ## 1.42.1 (2026-12-03)
 
 **dapp-builder: point the post-quantum guidance at `freenet-crypto` 0.1.0**, now published (freenet-core#6562).
