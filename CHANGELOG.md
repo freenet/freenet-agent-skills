@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.44.0 (2026-12-04)
+
+**release: post-quantum release signatures (freenet-core#6564).**
+- The required assets now include `SHA256SUMS.txt.sigset`, which nodes from 0.2.172 on read exclusively. `.sig` stays required for older consumers.
+- The skill documents the new `FREENET_RELEASE_PQ_SIGNING_SEED` secret and the blocking signature-set gates (this release's, the previous release's and the oldest hybrid release's verifiers). It also covers the `PQ_SIGNING_FIRST_VERSION` trap and where the manual recovery runbook lives.
+
 ## 1.43.0 (2026-12-03)
 
 **release: large-state and website check in the P2 soak.** With both nodes connected first (failing to connect fails the check), the soak peer PUTs, GETs and UPDATEs states of about 50 KB, 5 MB and 50 MB with a second node, comparing payloads by hash, publishes a test website with `fdev website` and fetches it from the second node, then deletes the large test data with a tombstone state.

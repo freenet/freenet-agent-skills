@@ -303,7 +303,27 @@ gh run list --workflow gateway-update.yml --repo freenet/freenet-core --limit 1
 gh run list --workflow release-announce.yml --repo freenet/freenet-core --limit 1
 ```
 
-**Required assets:** the `freenet-*` and `fdev-*` archives for linux-musl (x86_64, aarch64), apple-darwin (x86_64, aarch64) and windows-msvc (`.zip`), `freenet.exe`, `Freenet-X.Y.Z.dmg` and `Freenet.dmg`, `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`. Since freenet-core#6361 a missing `FREENET_RELEASE_SIGNING_KEY` fails the tag's cross-compile run while the release is still a draft, so a release cut since then should not be published without `.sig`; a hand un-draft is the remaining way to get one. If it is missing, stop and tell the user: auto-updating nodes accept an unsigned release without verifying it, and `docker-publish.yml` fails on it. A present `.sig` is not proof the key is right: the key-versus-baked-pubkey check runs only in cross-compile's `verify-signing-key` job on a manual dispatch.
+**Required assets:** the `freenet-*` and `fdev-*` archives for linux-musl (x86_64, aarch64), apple-darwin (x86_64, aarch64) and windows-msvc (`.zip`), `freenet.exe`, `Freenet-X.Y.Z.dmg` and `Freenet.dmg`, `SHA256SUMS.txt`, `SHA256SUMS.txt.sig` and, from the first hybrid-signed release (planned as 0.2.172), `SHA256SUMS.txt.sigset`.
+
+- **`.sigset`, the hybrid Ed25519 + ML-DSA-87 signature set (freenet-core#6564):**
+  - Nodes from that release on read ONLY this. Without it they log a WARN and retry, with no strike against the version, so they never update and nothing alerts until Gate B checks the published asset list.
+  - CI refuses to upload without it.
+  - It needs the `FREENET_RELEASE_PQ_SIGNING_SEED` secret. A live `release.yml` run's `validate` job fails before anything is created if that secret is missing, or if `check-release-keys.sh` finds placeholder keys. A bare tag push or a manual cross-compile dispatch skips `validate`; in that case `attach-to-release` fails at the Sign step, after the builds, leaving a draft.
+- **`.sig`, the raw Ed25519 signature:** it is still required, for nodes older than 0.2.172, the install scripts, `gateway-auto-update.sh` and Docker (#6575 tracks moving those over).
+  - Since freenet-core#6361 a missing `FREENET_RELEASE_SIGNING_KEY` fails the tag's cross-compile run while the release is still a draft. So no release cut since then should be published without `.sig`; a hand un-draft is the only remaining way to get one.
+  - If it is missing, stop and tell the user. Older nodes accept an unsigned release without verifying it, and `docker-publish.yml` fails on it.
+  - A present `.sig` does not prove the key is right. The check of the key against the baked-in public key runs only in cross-compile's `verify-signing-key` job, on a manual dispatch.
+
+**Signature-set gates** (#6564). All of them block, and a red one means STOP. Never bypass one:
+- every build job runs its own binary's `freenet verify-release` against the committed fixtures;
+- `check-release-keys.sh` refuses placeholder keys;
+- the draft's `SHA256SUMS.txt*` are re-downloaded and verified by THIS release's binary, then by the PREVIOUS release's binary (the highest published non-prerelease version below this one), then (from the release after 0.2.173) by the OLDEST hybrid release's binary.
+
+A failure in the previous-release or oldest-release check means nodes already in the field would refuse this release. That is the single unrecoverable failure on the auto-update path, so diagnose it; never re-run past it.
+
+**`PQ_SIGNING_FIRST_VERSION` is set to 0.2.172** in `scripts/release-sigset-gate.sh`. A test-only copy in `release_keys.rs` pins it. Confirm it at the first hybrid cut (freenet-core `docs/RELEASING.md`, ceremony step 9). The previous-release check may be skipped only while this release is at most the next patch after the constant. Past that, it fails whenever the predecessor is still below the constant. So if the first hybrid release ships later than the constant, raise the constant to that version, or the cut after next fails.
+
+**Lost or retired signing key:** follow the manual recovery runbook in freenet-core `docs/RELEASING.md`, "Recovery signing". The recovery seed is offline with Ian, so ask him. Never generate or commit new key sets on your own.
 
 Both cascade runs should show recent runs started after the release. If either is missing, `RELEASE_PAT` may have expired (see freenet-core's AGENTS.md).
 
