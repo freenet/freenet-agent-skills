@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.42.2 (2026-12-03)
+
+**dapp-builder: name the public hosted node web.freenet.org**, its new name (formerly try.freenet.org, which still works).
+
+- `delegate-patterns.md`: the per-user secret quota example names web.freenet.org.
+
 ## 1.42.1 (2026-12-03)
 
 **dapp-builder: point the post-quantum guidance at `freenet-crypto` 0.1.0**, now published (freenet-core#6562).
