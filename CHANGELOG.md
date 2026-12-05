@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 - `pr-review`: the tier fixes the lens set. An author (any model or harness) may add lenses but never drop or replace the tier's standard ones; a harness without this plugin runs each from its `agents/<name>.md`, fetched from this repo. The posted review must name the standard lenses that ran. Hosting budgets, and anything that feeds them, join the always-Full surfaces.
 - `big-picture-reviewer`: new "Network cost" step for footprint cuts. It separates hosting budgets (evicting drops network data) from caches (reload from disk), and makes a missing network-effect statement and telemetry check Must Fix for hosting-budget changes.
 - `pr-creation`: such PRs add a `## Network effect` section.
-- `release`: the P3 baseline and Step 6 compare hosting capacity (`router_snapshot` budget, contract count and eviction counters), split gateways from other peers, between the new and previous versions; a drop is an act-at-once regression.
+- `release`: the P3 baseline and Step 6 compare hosting capacity (`router_snapshot` budget, contract count and eviction counters), for non-gateway peers, between the new and previous versions; a drop no PR stated is an act-at-once regression.
 
 ## 1.44.0 (2026-12-04)
 
