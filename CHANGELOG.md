@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.45.0 (2026-12-05)
+
+**pr-review, big-picture-reviewer, pr-creation, release: review and monitoring changes after freenet-core #6527**, a desktop memory-profile PR that also lowered the hosting resident-overhead budget (shipped in v0.2.172).
+- `pr-review`: the tier fixes the lens set. An author (any model or harness) may add lenses but never drop or replace the tier's standard ones; a harness without this plugin runs each from its `agents/<name>.md`, fetched from this repo. The posted review must name the standard lenses that ran. Hosting budgets, and anything that feeds them, join the always-Full surfaces.
+- `big-picture-reviewer`: new "Network cost" step for footprint cuts. It separates hosting budgets (evicting drops network data) from caches (reload from disk), and makes a missing network-effect statement and telemetry check Must Fix for hosting-budget changes.
+- `pr-creation`: such PRs add a `## Network effect` section.
+- `release`: the P3 baseline and Step 6 compare hosting capacity (`router_snapshot` budget, contract count and eviction counters), for non-gateway peers, between the new and previous versions; a drop no PR stated is an act-at-once regression.
+
 ## 1.44.0 (2026-12-04)
 
 **release: post-quantum release signatures (freenet-core#6564).**

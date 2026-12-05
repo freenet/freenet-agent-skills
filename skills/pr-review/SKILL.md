@@ -23,8 +23,9 @@ in parallel (scaled to that tier) plus an external model pass, reconciles their
 findings into one report, and posts that report to the PR.
 
 The four subagents ship with this plugin as first-class agent types — invoke them
-directly with the `Agent` tool's `subagent_type` parameter. Do **not** paste agent
-definitions into a `general-purpose` prompt; that is obsolete.
+directly with the `Agent` tool's `subagent_type` parameter. Where those types are
+available, do **not** paste agent definitions into a `general-purpose` prompt; that is
+obsolete. (Without the plugin, see the fixed-lens rule in Step 2.)
 
 ## Step 1: Check Out the PR, Gather Context, and Triage Risk
 
@@ -91,7 +92,8 @@ heavier one.
 **High-risk surfaces — always Full:** concurrency / async, cryptography / security /
 auth, state authorization, data or schema migration, wire format / protocol /
 serialization (freenet-stdlib enums), consensus / routing, transport / NAT traversal,
-contract or delegate WASM, deploy / release / CI config.
+contract or delegate WASM, deploy / release / CI config, the hosting budgets (state
+bytes, resident overhead) or anything that feeds them, such as a memory profile.
 
 State the chosen tier and the one-line reason before proceeding.
 
@@ -120,6 +122,18 @@ In each subagent's prompt, include: the PR number, the repo (`owner/repo`), and 
 path to the review worktree from Step 1 (`$REVIEW_DIR`), so the agent can `Read`/`Grep`
 the PR's actual code — not just the diff — for surrounding context. Each agent already
 carries its own review methodology; you do not need to supply it.
+
+**The tier fixes the lens set; the PR author does not choose it.** This holds for every
+author: Claude, Gemini/Antigravity (`agy`), Codex or a human driving any of them. You may
+ADD lenses (a change-specific failure-mode lens is often worth it), but never drop,
+replace or rename the tier's standard lenses above. A harness that cannot load these
+`subagent_type`s (a non-Claude harness, or Claude without this plugin) runs each
+standard lens as a blind subagent whose prompt is that agent's definition file plus the
+PR context above. Fetch the definition from this plugin's repo, not the PR's repo:
+`gh api repos/freenet/freenet-agent-skills/contents/agents/<name>.md -H "Accept: application/vnd.github.raw"`.
+Why: freenet-core #6527 was reviewed by author-chosen lenses that all checked the code
+against its stated goal; none questioned the goal, and the PR reduced network-wide
+hosting capacity.
 
 ## Step 3: External Model Review (runs concurrently with Step 2)
 
@@ -185,7 +199,7 @@ Produce a consolidated review report:
 - **CI Status:** <passing/failing/pending>
 - **Linked Issues:** <issue numbers or "none">
 - **Review tier:** <Light / Full>
-- **Reviewers run:** <which reviewers and external models actually ran>
+- **Reviewers run:** <the tier's standard lenses that ran, by name (`code-first`, `testing`, `skeptical`, `big-picture`), then any added lenses and external models. A review that does not list the tier's standard lenses is not the required review>
 
 ---
 
