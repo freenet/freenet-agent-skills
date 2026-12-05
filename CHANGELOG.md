@@ -4,11 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## 1.45.0 (2026-12-05)
 
-**pr-review, big-picture-reviewer, pr-creation, release: process fixes after freenet-core #6527**, a desktop memory-profile PR that took the hosting resident-overhead budget to its floor and cut desktop peers' hosted contracts by about 75% (shipped in v0.2.172).
-- `pr-review`: the tier fixes the lens set; an author (any model or harness) may add lenses but never replace the standard four, and a non-Claude harness runs each from its `agents/<name>.md` definition. The posted review must name the standard lenses that ran. Hosting, eviction and capacity budgets join the always-Full surfaces.
-- `big-picture-reviewer`: new "Network cost" step that challenges the goal itself (does the change reduce hosting, replication, connectivity, retrievability or propagation?), distinguishes hosting budgets from reloadable caches, and makes a missing network-effect statement plus telemetry check Must Fix for budget changes.
+**pr-review, big-picture-reviewer, pr-creation, release: review and monitoring changes after freenet-core #6527**, a desktop memory-profile PR that also lowered the hosting resident-overhead budget (shipped in v0.2.172).
+- `pr-review`: the tier fixes the lens set. An author (any model or harness) may add lenses but never drop or replace the tier's standard ones; a harness without this plugin runs each from its `agents/<name>.md`, fetched from this repo. The posted review must name the standard lenses that ran. Hosting budgets, and anything that feeds them, join the always-Full surfaces.
+- `big-picture-reviewer`: new "Network cost" step for footprint cuts. It separates hosting budgets (evicting drops network data) from caches (reload from disk), and makes a missing network-effect statement and telemetry check Must Fix for hosting-budget changes.
 - `pr-creation`: such PRs add a `## Network effect` section.
-- `release`: P3 baseline and Step 6 monitoring compare hosting capacity (`hosting_contract_count`, resident-overhead and state-budget eviction counters from `router_snapshot`) between the new and previous version.
+- `release`: the P3 baseline and Step 6 compare hosting capacity (`router_snapshot` budget, contract count and eviction counters), split gateways from other peers, between the new and previous versions; a drop is an act-at-once regression.
 
 ## 1.44.0 (2026-12-04)
 

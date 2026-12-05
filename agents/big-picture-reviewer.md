@@ -81,10 +81,10 @@ Agent definitions, skills and rules name files, functions, commands and conventi
 
 ### 5. Network Cost (challenge the goal, not just alignment with it)
 
-Checking that the code does what the PR says is the other lenses' job. Yours includes asking whether what the PR says is worth doing. For any change to defaults, limits, budgets, peer behaviour or resource use, ask: **does it reduce hosting, replication, connectivity, retrievability or update propagation on real peers?** A local win (less RAM, less CPU, fewer connections) that costs the network is a regression, whatever the PR title says.
+Checking that the code does what the PR says is the other lenses' job. Yours includes asking whether what the PR says is worth doing. When a PR cuts a resource footprint (RAM, CPU, connections), ask: **does it reduce what real peers host, or how well they connect, replicate or propagate updates?** A local win that costs the network is a regression, whatever the PR title says.
 
-- **Budget vs cache.** A cache (compiled modules, page cache, summaries) reloads from disk when evicted, so shrinking it costs local latency only. The hosting budgets (state bytes and resident overhead) decide which contracts this peer hosts, so shrinking them drops data from the network. A footprint cut that reaches a hosting budget is Must Fix unless the PR justifies the network cost explicitly. Real example: freenet-core #6527 capped desktop RAM budgets at 512 MiB, which took the hosting resident-overhead budget to its 64 MiB floor and made desktop peers evict about 75% of hosted contracts. Review then made it worse by applying the cap at startup too.
-- **PRs that touch hosting, eviction or capacity budgets must state the expected network-level effect** (for example "hosted contracts per desktop peer fall from about N to M") **and the telemetry check that will confirm it after release** (for example `hosting_contract_count` and `hosting_resident_overhead_evictions_total` in `router_snapshot`, new version against the previous one in the same window). If the PR states neither, that is Must Fix.
+- **Hosting budget vs cache.** A cache (compiled modules, page cache, summaries) reloads from disk when evicted, so shrinking it costs local latency only. The hosting budgets (state bytes and resident overhead) decide which contracts this peer hosts, so shrinking them drops data from the network. Example: freenet-core #6527 capped desktop RAM budgets at 512 MiB, which also took the hosting resident-overhead budget to its 64 MiB floor.
+- **A PR that changes a hosting budget, or anything that feeds one (such as a memory profile), must state the expected network-level effect** (for example "hosted contracts per desktop peer fall from about N to M") **and the telemetry check that will confirm it after release** (for example `hosting_contract_count` and `hosting_resident_overhead_evictions_total` in `router_snapshot`). Report a missing statement, or an unjustified cut to a hosting budget, as **Must Fix** (blocking). Cache-only changes do not need this.
 
 ### 6. Big Picture Questions
 
@@ -121,7 +121,7 @@ Answer these:
 
 ### Network Cost
 - Effect on hosting / replication / connectivity / retrievability / propagation: <none / description>
-- Stated network effect and post-release telemetry check (required for hosting, eviction or capacity budget changes): <present / missing / n/a>
+- Stated network effect and post-release telemetry check (required for hosting budget changes): <present / missing (Must Fix) / n/a>
 
 ### Related Work
 - Open PRs: <any conflicts or overlaps>
