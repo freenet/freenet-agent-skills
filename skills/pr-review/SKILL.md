@@ -91,7 +91,8 @@ heavier one.
 **High-risk surfaces — always Full:** concurrency / async, cryptography / security /
 auth, state authorization, data or schema migration, wire format / protocol /
 serialization (freenet-stdlib enums), consensus / routing, transport / NAT traversal,
-contract or delegate WASM, deploy / release / CI config.
+contract or delegate WASM, deploy / release / CI config, hosting / eviction / capacity
+budgets or their defaults (including memory-profile and footprint changes that feed them).
 
 State the chosen tier and the one-line reason before proceeding.
 
@@ -120,6 +121,18 @@ In each subagent's prompt, include: the PR number, the repo (`owner/repo`), and 
 path to the review worktree from Step 1 (`$REVIEW_DIR`), so the agent can `Read`/`Grep`
 the PR's actual code — not just the diff — for surrounding context. Each agent already
 carries its own review methodology; you do not need to supply it.
+
+**The tier fixes the lens set; the PR author does not choose it.** This holds for every
+author: Claude, Gemini/Antigravity (`agy`), Codex or a human driving any of them. You may
+ADD lenses (a change-specific failure-mode lens is often worth it), but never replace or
+rename the standard ones above. A harness that cannot load these `subagent_type`s (any
+non-Claude harness) runs each standard lens as a blind subagent whose prompt is that
+agent's definition file, read from `freenet/freenet-agent-skills` `main`
+(`agents/<name>.md`, e.g. `git show origin/main:agents/big-picture-reviewer.md`), plus
+the PR context above. Why: freenet-core #6527 was reviewed by three author-chosen lenses
+("Config, Migration & Docs", "Memory Budgets, Wiring & Isolation", "Testing...") plus
+Codex. All of them checked the code against the stated goal, none questioned the goal,
+and the PR shipped a cut to network-wide hosting capacity.
 
 ## Step 3: External Model Review (runs concurrently with Step 2)
 
@@ -185,7 +198,7 @@ Produce a consolidated review report:
 - **CI Status:** <passing/failing/pending>
 - **Linked Issues:** <issue numbers or "none">
 - **Review tier:** <Light / Full>
-- **Reviewers run:** <which reviewers and external models actually ran>
+- **Reviewers run:** <the standard lenses that ran, by name (`code-first`, `testing`, `skeptical`, `big-picture`), then any added lenses and external models. A review that does not list the tier's standard lenses is not the required review>
 
 ---
 

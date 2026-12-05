@@ -157,6 +157,7 @@ Step 6 is only meaningful against a baseline taken **before** the cut. Using the
 
 - GET, PUT, SUBSCRIBE and UPDATE success rates and latency
 - peer and connection counts
+- hosting capacity: median `hosting_contract_count` per peer and the rate of `hosting_resident_overhead_evictions_total` and `hosting_budget_evictions_total` (from `router_snapshot` events), by peer version
 - the current version distribution
 - gateway error rates and log growth (about 1 MB/h is normal)
 
@@ -350,6 +351,7 @@ Peers adopt a release over a **0-4h decentralised-discovery stagger**, so a regr
    - version adoption is climbing
    - GET/SUBSCRIBE/UPDATE success rates and latency hold
    - connection counts hold
+   - hosting capacity holds: compare peers on the new version with peers still on the previous one, in the same window, on median `hosting_contract_count` and on the rate of `hosting_resident_overhead_evictions_total` and `hosting_budget_evictions_total` (`router_snapshot` events). Fewer hosted contracts or an eviction spike on the new version is a regression under item 4. This check exists because v0.2.172 (#6527) cut desktop peers' hosted contracts by about 75%, and no item above would have shown it.
    - no new error classes appear
    - log growth is normal
 3. **User reports in the Freenet Official River room** at the same checkpoints (+30 min, +1 h, +2 h, +4 h) and once more around +8-12 h. Read new messages for anyone reporting a problem (can't connect, room won't load or stuck on "Subscribing...", messages not arriving, crashes, high CPU or memory) and compare with what telemetry shows. Users often notice a regression before an aggregate metric moves. Maintainers: reading the room is in the local `river-official-room` skill. Answer reporters briefly, and treat a report you can corroborate as a regression under item 4.

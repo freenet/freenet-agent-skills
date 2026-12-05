@@ -63,6 +63,8 @@ PR titles must pass the Conventional Commits check in `ci.yml` (`feat:`, `fix:`,
 Closes #XXXX
 ```
 
+**Changes to hosting, eviction or capacity budgets** (or anything that feeds them, such as a memory profile) add a `## Network effect` section: the expected effect on what peers host, for example "hosted contracts per desktop peer fall from about N to M", and the post-release telemetry check that will confirm it. The big-picture reviewer treats a missing section as Must Fix (freenet-core #6527).
+
 **Bad:** "Add observed_addr field to ConnectRequest"
 **Good:** "The joiner can't know its public address until observed externally. Previous approach rewrote addresses at transport boundary, but that's a hack. This lets the gateway fill in the observed socket naturally since it already sees the real UDP source."
 
