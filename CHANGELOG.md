@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.45.1 (2026-12-06)
+
+**dapp-builder: verify only what an update adds.** `contract-patterns.md` gains "Update Cost: Verify Only What Is New": `update_state` treats the stored state as valid and verifies only added records (memo keyed on key, signed bytes and signature, never a record id), keeps `validate_state` a full check, opts in to `update_validates` (freenet-stdlib 0.12.2, freenet-core 0.2.167), builds the crypto crates at `opt-level = 3`, and tests the signature count per update. Rule 6 in `SKILL.md` points to it. Prompted by River's room contract, where one message to an Official-room-sized room cost about 1,800 Ed25519 checks per host before river#1031/#1042.
+
 ## 1.45.0 (2026-12-05)
 
 **pr-review, big-picture-reviewer, pr-creation, release: review and monitoring changes after freenet-core #6527**, a desktop memory-profile PR that also lowered the hosting resident-overhead budget (shipped in v0.2.172).
