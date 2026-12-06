@@ -63,7 +63,7 @@ not present it as an official Freenet client without the Freenet Project's appro
 6. Every field in state must be covered by a cryptographic signature, because peers can edit
    anything unsigned. Test that tampering with each signed field fails verification. Every host
    runs `update_state` on every update, so verify only the records an update adds, opt in to
-   `update_validates`, and build the crypto crates at `opt-level = 3` (`contract-patterns.md` →
+   `update_validates`, and build the crypto crates for speed (`contract-patterns.md` →
    "Update Cost: Verify Only What Is New").
 7. `validate_state` must reach the same verdict on the same bytes forever. Reading another
    contract is safe only for immutable or once-true-always-true facts; gating validity on

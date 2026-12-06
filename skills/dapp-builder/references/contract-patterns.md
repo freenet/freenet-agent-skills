@@ -350,26 +350,16 @@ Both forms stay valid, so the merge has to rank them.
 
 ## Update Cost: Verify Only What Is New
 
-Every peer that hosts a contract runs `update_state` on every update, so its cost is paid once per host per update. A merge that re-verifies every signature in the state grows with state size times update rate. River's room contract did this: one message to a room of 187 members, 400 bans and 200 messages cost about 1,800 Ed25519 checks, around 1.3 s of CPU per host, and a room that busy could keep a host's contract executors occupied. After the changes below it costs one check, roughly 0.1-0.2 s.
+Every peer that hosts a contract runs `update_state` on every update, so its cost is paid once per host per update. A merge that re-verifies every signature in the state grows with state size times update rate. River's room contract did this: one message to a room of 187 members, 400 bans and 200 messages cost about 1,800 Ed25519 checks across `update_state` and the `validate_state` call that follows it, roughly 0.8 s of CPU per host (river#1031). After the changes below, `update_state` makes one real check for that message and takes about 0.1-0.2 s.
 
-- **`update_state` may treat its `state` argument as valid.** The node validates every state before storing it. Verify signatures only on the records the update adds.
-- **Decide "already verified" on the whole input, never on a record id.** Key the memo on the verifying key, the signed bytes (or their hash) and the signature. Keyed on an id, a forged record that reuses an existing id is taken as verified.
+- **`update_state` may treat its `state` argument as valid.** It is a state the node stored, and the node checks a stored state with `validate_state` before trusting it. Verify signatures only on the records the update adds.
+- **Decide "already verified" on the whole input, never on a record id.** Key the memo on the kind of check, the verifying key, the signed bytes (or their hash) and the signature. Keyed on an id, a forged record that reuses an existing id is taken as verified.
 - **Keep `validate_state` a full check.** It is what runs on a state the node has never seen.
 - **Opt in to `update_validates`** (`#[contract(update_validates)]`, freenet-stdlib 0.12.2 / freenet-macros 0.3.2, honoured by freenet-core 0.2.167 and later). Without it the node calls `validate_state` before and after every update, which re-verifies everything anyway. The opt-in is a promise: `update_state`, given a stored state, treats every `UpdateData`, a full state included, as untrusted, and returns `Err` unless its output would pass `validate_state`. Opt in only when that holds and a test shows it, because the node then stops checking for you.
-- **Build the signature and hash crates optimised** even when the contract is built for size. `opt-level = 'z'` makes curve25519 arithmetic many times slower for a few percent of WASM size:
-
-```toml
-[profile.release.package.curve25519-dalek]
-opt-level = 3
-[profile.release.package.ed25519-dalek]
-opt-level = 3
-[profile.release.package.sha2]
-opt-level = 3
-```
-
+- **Build the signature and hash crates for speed** (`build-system.md` → "Signature-heavy contracts: build the crypto crates for speed").
 - **Test the cost, not just the result.** Count real signature checks per update in a test (one new record should cost one check), and compare the memo path against full validation on random operation orders, including duplicate records and records whose signature is corrupted.
 
-Reference implementation: River's `common/src/room_state/sigcheck.rs` and `contracts/room-contract/src/lib.rs` (freenet/river#1031, #1042).
+The opt-in and the profile change are both part of the WASM, so adding either to a deployed contract re-keys it: do it in a planned re-key with migration (`upgrade-and-migration.md`). Reference implementation: River's `common/src/room_state/sigcheck.rs` and `contracts/room-contract/src/lib.rs` (freenet/river#1031, #1042).
 
 ## Record Identity
 
