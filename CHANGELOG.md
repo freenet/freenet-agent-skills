@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.45.2 (2026-12-15)
+
+**release: soak nodes must opt in to telemetry.** freenet-core 0.2.178 turns telemetry off by default (freenet-core#6516). P2 now requires every soak or test node to opt in (environment, `--telemetry-enabled=true` or `config.toml`) and to show a post-upgrade `startup` event at the collector; P3 and Step 6 note that from 0.2.178 telemetry covers only opted-in nodes, so baselines taken before and after the change are not directly comparable.
+
 ## 1.45.1 (2026-12-06)
 
 **dapp-builder: verify only what an update adds.** `contract-patterns.md` gains "Update Cost: Verify Only What Is New": `update_state` treats the stored state as valid and verifies only added records (memo keyed on key, signed bytes and signature, never a record id), keeps `validate_state` a full check, opts in to `update_validates` (freenet-stdlib 0.12.2, freenet-core 0.2.167), points to `build-system.md` for the crypto-crate opt-level, notes that both re-key the WASM, and tests the signature count per update. Rule 6 in `SKILL.md` points to it. Prompted by River's room contract, where one message to an Official-room-sized room cost about 1,800 Ed25519 checks per host before river#1031/#1042.
