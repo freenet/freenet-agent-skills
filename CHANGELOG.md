@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## 1.45.2 (2026-12-15)
 
-**release: soak nodes must opt in to telemetry.** freenet-core 0.2.178 turns telemetry off by default (freenet-core#6516). P2 now requires every soak or test node to run with `FREENET_TELEMETRY_ENABLED=true` and to show up at the collector, and P3 notes that from 0.2.178 telemetry covers only opted-in nodes, so baselines taken before and after the change are not directly comparable.
+**release: soak nodes must opt in to telemetry.** freenet-core 0.2.178 turns telemetry off by default (freenet-core#6516). P2 now requires every soak or test node to opt in (environment, `--telemetry-enabled=true` or `config.toml`) and to show a post-upgrade `startup` event at the collector; P3 and Step 6 note that from 0.2.178 telemetry covers only opted-in nodes, so baselines taken before and after the change are not directly comparable.
 
 ## 1.45.1 (2026-12-06)
 
