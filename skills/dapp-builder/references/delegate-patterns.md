@@ -68,20 +68,23 @@ differs:
     memory, so a node restart drops what is waiting. A GET from this node does
     not confirm a publish: it answers from the local copy.
   - **To recover a lost publish, PUT the current state again.** Read it with
-    `ctx.get_contract_state`. Do not reuse the state you created the contract
-    with: if the contract has been updated since, it may reject that state, and
-    then nothing is queued, or go back to it. An UPDATE does not help, although
-    it returns `Ok`: it reaches only nodes that already have the contract. Do
-    this rarely, for example once per `NodeStarted`, not on every wake-up.
+    `ctx.get_contract_state`; on `None` this node no longer holds the contract,
+    so do not PUT an empty state in its place. The PUT also needs the contract's
+    code and parameters, so keep those available. Do not reuse the state you
+    created the contract with: if the contract has been updated since, it may
+    reject that state, and then nothing is queued, or go back to it. An UPDATE
+    does not help, although it returns `Ok`: it reaches only nodes that already
+    have the contract. Do this rarely, for example once per `NodeStarted`, not
+    on every wake-up.
   - **`Err` can mean "stored here but not published"**, and its text then says
     `contract stored on this node but not published`. If the queue is full (256
     waiting per delegate, 1024 per node), PUT again later. If the contract is
-    banned on this node, do not retry. If the node is shutting down, PUT again
-    after it restarts. Any other `Err` means the PUT itself failed. A
-    debug-compiled contract is refused that way and not stored.
-  - **PUT to create, UPDATE to change.** Even an unchanged PUT costs a network
-    operation, unless a publish of that contract is already waiting. Use
-    `UpdateContractRequest` for updates.
+    banned on this node, wait before you PUT again: a ban lasts an hour by
+    default. If the node is shutting down, PUT again after it restarts. Any
+    other `Err` means the PUT itself failed. A debug-compiled contract is
+    refused that way and not stored.
+  - **PUT to create, UPDATE to change.** Even an unchanged PUT can cost a
+    network operation. Use `UpdateContractRequest` for updates.
 - **UPDATE takes only `UpdateData::State` and `UpdateData::Delta`.** Other variants
   return `Err("Unsupported UpdateData variant")`. The contract must also resolve
   locally: otherwise it returns `Err`, possibly with a background fetch started.
