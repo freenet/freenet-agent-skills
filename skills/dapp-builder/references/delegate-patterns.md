@@ -60,20 +60,28 @@ differs:
   network asked.
 - **A delegate PUT publishes the contract from v0.2.181 on**
   (freenet-core#6409), with no client involved. On an older node a new contract
-  stays on the delegate's node, so publish it from a client there.
+  stays on the delegate's node, so publish it from a client there. From v0.2.181:
   - **`Ok` means stored on this node and queued to be published**, not that
-    another node has it. A failed publish is retried with backoff for several
-    minutes, then given up, and the delegate is not told. A GET does not confirm
-    a publish either: it answers from the local copy.
-  - **The queue is in memory.** A node restart drops what is waiting. PUT the
-    contract again to queue it again.
-  - **`Err` can mean "stored here but not published"**: the queue is full (256
-    waiting per delegate, 1024 per node), the contract is banned on this node, or
-    the node is shutting down. A debug-compiled contract is refused and not
-    stored.
+    another node has it. A failed publish is retried with backoff for about 8
+    minutes, then given up, and the delegate is not told. A node that has not
+    joined the network yet waits up to 24 hours to join first. The queue is in
+    memory, so a node restart drops what is waiting. A GET from this node does
+    not confirm a publish: it answers from the local copy.
+  - **To recover a lost publish, PUT the current state again.** Read it with
+    `ctx.get_contract_state`. Do not reuse the state you created the contract
+    with: if the contract has been updated since, it may reject that state, and
+    then nothing is queued, or go back to it. An UPDATE does not help, although
+    it returns `Ok`: it reaches only nodes that already have the contract. Do
+    this rarely, for example once per `NodeStarted`, not on every wake-up.
+  - **`Err` can mean "stored here but not published"**, and its text then says
+    `contract stored on this node but not published`. If the queue is full (256
+    waiting per delegate, 1024 per node), PUT again later. If the contract is
+    banned on this node, do not retry. If the node is shutting down, PUT again
+    after it restarts. Any other `Err` means the PUT itself failed. A
+    debug-compiled contract is refused that way and not stored.
   - **PUT to create, UPDATE to change.** Even an unchanged PUT costs a network
-    PUT, unless one for that contract is already waiting. Use
-    `UpdateContractRequest` for updates, and do not re-PUT on every wake-up.
+    operation, unless a publish of that contract is already waiting. Use
+    `UpdateContractRequest` for updates.
 - **UPDATE takes only `UpdateData::State` and `UpdateData::Delta`.** Other variants
   return `Err("Unsupported UpdateData variant")`. The contract must also resolve
   locally: otherwise it returns `Err`, possibly with a background fetch started.
