@@ -46,8 +46,8 @@ differs:
 | Verb | Local | Network |
 |---|---|---|
 | `GetContractRequest` | reads the local store | on a local miss, a real GET |
-| `PutContractRequest` | stores | broadcast to peers already interested. No routing PUT |
-| `UpdateContractRequest` | applies | same broadcast as PUT |
+| `PutContractRequest` | stores | v0.2.181+: queues a real PUT, which publishes the contract. Older nodes: only a broadcast to peers already interested |
+| `UpdateContractRequest` | applies | broadcast to peers already interested |
 | `SubscribeContractRequest` | registers the notification hook | a real subscription that counts as local demand, persisted and restored at node start (at most 512 pairs per boot) |
 
 - **Read an empty GET as "could not get it", never "does not exist".**
@@ -58,10 +58,22 @@ differs:
 - **`ctx.get_contract_state` is local only.** Use it as a cheap "do I hold this?"
   probe. `None` means "not held here". Use `GetContractRequest` when you need the
   network asked.
-- **A delegate PUT does not place a contract.** Nothing is routed toward the key,
-  so the contract does not become findable by key. It reaches peers already
-  interested, and those that take an interest later. Publish a new contract from
-  a client.
+- **A delegate PUT publishes the contract from v0.2.181 on**
+  (freenet-core#6409), with no client involved. On an older node a new contract
+  stays on the delegate's node, so publish it from a client there.
+  - **`Ok` means stored on this node and queued to be published**, not that
+    another node has it. A failed publish is retried with backoff for several
+    minutes, then given up, and the delegate is not told. A GET does not confirm
+    a publish either: it answers from the local copy.
+  - **The queue is in memory.** A node restart drops what is waiting. PUT the
+    contract again to queue it again.
+  - **`Err` can mean "stored here but not published"**: the queue is full (256
+    waiting per delegate, 1024 per node), the contract is banned on this node, or
+    the node is shutting down. A debug-compiled contract is refused and not
+    stored.
+  - **PUT to create, UPDATE to change.** Even an unchanged PUT costs a network
+    PUT, unless one for that contract is already waiting. Use
+    `UpdateContractRequest` for updates, and do not re-PUT on every wake-up.
 - **UPDATE takes only `UpdateData::State` and `UpdateData::Delta`.** Other variants
   return `Err("Unsupported UpdateData variant")`. The contract must also resolve
   locally: otherwise it returns `Err`, possibly with a background fetch started.
