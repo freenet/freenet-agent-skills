@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.45.3 (2026-12-23)
+
+**dapp-builder: a delegate PUT publishes the contract.** From freenet-core 0.2.181 (freenet-core#6409) a delegate's `PutContractRequest` runs a real network PUT, so `delegate-patterns.md` no longer tells authors to publish new contracts from a client, except on older nodes. It now states what `Ok` and `Err` mean, how to recover a publish that was given up or lost in a restart (PUT the current state again; an UPDATE does not publish), and that even an unchanged PUT can cost a network operation, so updates belong in `UpdateContractRequest`.
+
 ## 1.45.2 (2026-12-15)
 
 **release: soak nodes must opt in to telemetry.** freenet-core 0.2.178 turns telemetry off by default (freenet-core#6516). P2 now requires every soak or test node to opt in (environment, `--telemetry-enabled=true` or `config.toml`) and to show a post-upgrade `startup` event at the collector; P3 and Step 6 note that from 0.2.178 telemetry covers only opted-in nodes, so baselines taken before and after the change are not directly comparable.
