@@ -90,13 +90,14 @@ Wait for CI with `gh pr checks <PR> --watch`. Once the PR is complete and CI is 
 
 **Take all feedback seriously.** Freenet is complex code and we need to be perfectionists. Don't cherrypick easy wins and ignore harder issues. For each point raised:
 - Fix it, OR
-- Explain specifically why it's not applicable (with real justification, not convenience)
+- Explain specifically why it's not applicable (with real justification, not convenience), OR
+- For a blocking finding that is real but too rare to be worth the code, ask a reviewer who did not write the code to clear it. You cannot clear it yourself; "How to re-review" in the `pr-review` skill has the conditions
 
-**The bar for ignoring feedback is HIGH.** Only dismiss a suggestion if it would dramatically increase complexity (like doubling the size of an already large PR). If a suggestion would improve the PR and can reasonably be done, do it.
+**The bar for ignoring feedback is HIGH.** Apart from a finding a reviewer has cleared, only dismiss a suggestion if it would dramatically increase complexity (like doubling the size of an already large PR). If a suggestion would improve the PR and can reasonably be done, do it.
 
 Use common sense — if a reviewer suggests building a massive test framework for a small change, that's obviously overkill. But don't dismiss feedback just because it's inconvenient or would require more work.
 
-**Before fixing blocking findings,** read "How to re-review" in the `pr-review` skill. It says when to first ask someone new whether the whole change still makes sense, and how a reviewer, not you, may agree that a rare finding needs no code.
+**Before fixing blocking findings,** read that section too: unless the fix is small and local, it asks you to first get a fresh opinion on whether the whole change still makes sense.
 
 **Never ignore tests to make them pass.** Flaky tests are broken tests: fix the root cause. Never remove existing tests to get green; removing tests that catch bugs is how regressions happen.
 
