@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.0 (2026-12-27)
+
+**pr-review: ask whether a growing fix still makes sense, and let a reviewer clear a rare finding.**
+- Before a fix that is not small and local, someone who has not worked on the change looks at all of it and says whether its size and design still suit the problem. The answer is advice; the author decides and says why.
+- A blocking finding may be answered without code when it is too rare to be worth it and fails safely with a clear message, if a reviewer who did not write the code agrees. Never for anything that could lose data, weaken security or falsely report success.
+- Re-review repeats until no blocking finding is left standing, replacing "until a pass is clean; there is no cap on rounds".
+
 ## 1.45.3 (2026-12-23)
 
 **dapp-builder: a delegate PUT publishes the contract.** From freenet-core 0.2.181 (freenet-core#6409) a delegate's `PutContractRequest` runs a real network PUT, so `delegate-patterns.md` no longer tells authors to publish new contracts from a client, except on older nodes. It now states what `Ok` and `Err` mean, how to recover a publish that was given up or lost in a restart (PUT the current state again; an UPDATE does not publish), and that even an unchanged PUT can cost a network operation, so updates belong in `UpdateContractRequest`.

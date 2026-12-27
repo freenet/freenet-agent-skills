@@ -265,4 +265,8 @@ In that case, do a focused diff-of-the-diff check (just the new commits since th
 
 ### How to re-review
 
-Confirm CI is green on the current HEAD SHA (`gh pr view <NUMBER> --json statusCheckRollup,headRefOid`), then re-run Steps 1-6 on the new HEAD, reading the full diff, not only the fix commits. Re-triage against the whole PR diff; the tier may rise but never falls below the original. In the Verdict, say this is a re-review and list the prior findings it resolves. Repeat until a pass on the current HEAD is clean; there is no cap on rounds. Never give "Ready to Merge" on a review whose HEAD SHA differs from the PR's current HEAD.
+Confirm CI is green on the current HEAD SHA (`gh pr view <NUMBER> --json statusCheckRollup,headRefOid`), then re-run Steps 1-6 on the new HEAD, reading the full diff, not only the fix commits. Re-triage against the whole PR diff; the tier may rise but never falls below the original. In the Verdict, say this is a re-review and list the prior findings it resolves. Repeat until no blocking finding is left standing on the current HEAD. Never give "Ready to Merge" on a review whose HEAD SHA differs from the PR's current HEAD.
+
+Before you fix blocking findings and review again, unless the fix is small and local, ask someone who has not worked on the change to look at all of it, not the latest diff, and answer: "Is this still a sensible size and design for the problem, or is there a simpler way?" The answer is advice. The author decides, and says why in a sentence or two.
+
+A blocking finding may be answered without code: "too rare to be worth the code; it fails safely with a clear message". A reviewer who did not write the code judges whether that is reasonable, and if so the finding no longer blocks. This is not allowed for anything that could lose data, weaken security or falsely report success.
