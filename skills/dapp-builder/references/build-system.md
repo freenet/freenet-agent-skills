@@ -242,7 +242,8 @@ Put every crate in an app on one stdlib line. A WASM cannot link two stdlibs
 | 0.7.x and older | 0.8.x |
 
 A new app starts on the newest of both; check crates.io. On a live app a stdlib bump is
-a re-key, so follow `upgrade-and-migration.md`. River is on stdlib 0.8.5, which is the path for an app not yet ready to re-key.
+a re-key, so follow `upgrade-and-migration.md`. River moved from stdlib 0.8.5 to
+the 0.12 line that way. An app not yet ready to re-key stays on 0.8.x.
 
 Below stdlib 0.11.0 a delegate crate exposes `DelegateCtx` write and subscribe methods
 no node implements: calling one compiles, publishes, and fails at module instantiation.

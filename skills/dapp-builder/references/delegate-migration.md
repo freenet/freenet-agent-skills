@@ -104,10 +104,14 @@ collapses two of them, route "no usable answer" to retry, and do the reduction i
 pure function so each arm can be mutated red in a test.
 
 A definitive answer is necessary to seal, not sufficient. If anything can still write
-to a predecessor, a durable marker strands what arrives later. River seals because
-its legacy delegates are frozen, apart from an old tab writing to the newest one
-during a rollout, which a top-up after the walk covers. ghostkeys keeps markers in
-page memory because sealing can strand late data. Work out which case is yours.
+to a predecessor, a durable marker strands what arrives later. River has no "migration
+done" seal: it removed that flag (freenet/river#768), and the completeness journal
+(below) says on every load whether any predecessor is still pending. It does durably
+mark each predecessor it has resolved, in the current delegate. That is safe because its
+legacy delegates are frozen, apart from an old tab writing to the newest one during a
+rollout; a top-up after the walk picks up rooms such a tab adds. ghostkeys
+keeps markers in page memory because a durable one can strand late data. Work out which
+case is yours.
 
 ## Pre-Publish Safety Check
 
