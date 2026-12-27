@@ -4,10 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## 1.46.0 (2026-12-27)
 
-**pr-review: ask whether a growing fix still makes sense, and let a reviewer clear a rare finding.**
-- Before a fix that is not small and local, someone who has not worked on the change looks at all of it and says whether its size and design still suit the problem. The answer is advice; the author decides and says why.
-- A blocking finding may be answered without code when it is too rare to be worth it and fails safely with a clear message, if a reviewer who did not write the code agrees. Never for anything that could lose data, weaken security or falsely report success.
-- Re-review repeats until no blocking finding is left standing, replacing "until a pass is clean; there is no cap on rounds".
+**pr-review, pr-creation: ask whether a growing fix still makes sense, and let a reviewer clear a rare finding.**
+- Before a fix for blocking findings that is not small and local, someone who has not worked on the change looks at all of it and says whether its size and design still suit the problem. The answer is advice; the author decides and says why.
+- A blocking finding may be answered without code when it is too rare to be worth it and fails safely with a clear message, if a reviewer who did not write the code agrees after reading it. Never for anything that could lose data, weaken security or falsely report success. The outcome is posted on the PR.
+- Re-review repeats until no blocking finding is left standing, instead of until a pass is clean with no cap on rounds.
+- `pr-creation` points to both rules where authors handle review feedback.
 
 ## 1.45.3 (2026-12-23)
 

@@ -96,6 +96,8 @@ Wait for CI with `gh pr checks <PR> --watch`. Once the PR is complete and CI is 
 
 Use common sense — if a reviewer suggests building a massive test framework for a small change, that's obviously overkill. But don't dismiss feedback just because it's inconvenient or would require more work.
 
+**Before fixing blocking findings,** read "How to re-review" in the `pr-review` skill. It says when to first ask someone new whether the whole change still makes sense, and how a reviewer, not you, may agree that a rare finding needs no code.
+
 **Never ignore tests to make them pass.** Flaky tests are broken tests: fix the root cause. Never remove existing tests to get green; removing tests that catch bugs is how regressions happen.
 
 ### Responding to reviews
