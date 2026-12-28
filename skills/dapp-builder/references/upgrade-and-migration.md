@@ -415,10 +415,12 @@ old state, or the merge does not converge, and migration silently fails.
    **Before making it durable at all, ask whether the predecessor store is
    genuinely frozen after the re-key.** A durable marker is what makes a wrong
    "nothing there" verdict permanent, so it is only safe when nothing can write
-   to a predecessor after you have declared it done. River seals because only its
-   current delegate is ever written, apart from an old tab during a rollout, which a
-   top-up after the walk covers. ghostkeys
-   **bans** durable markers for the opposite reason: a contrast test showed one
+   to a predecessor after you have declared it done. River has no seal over the whole
+   migration (it removed that flag in freenet/river#768 and asks the completeness journal
+   on every load), but it does durably mark each predecessor delegate it has resolved.
+   That is safe because only its current delegate is ever written, apart from an old tab
+   during a rollout; a top-up after the walk picks up rooms such a tab adds.
+   ghostkeys **bans** durable markers for the opposite reason: a contrast test showed one
    there resurrects a data-loss scenario verbatim. Decide per app, write down
    which way and why, and never port one app's answer to another.
 

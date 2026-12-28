@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.1 (2026-12-27)
+
+**dapp-builder: correct what the migration guide says about River.** `delegate-migration.md` and `upgrade-and-migration.md` said River seals its delegate migration. River removed the seal over the whole migration (freenet/river#768) and asks the completeness journal on every load; it still marks each resolved predecessor durably, and both files now say so. `build-system.md` said River is on stdlib 0.8.5; it has moved to the 0.12 line.
+
 ## 1.46.0 (2026-12-27)
 
 **pr-review, pr-creation: ask whether a growing fix still makes sense, and let a reviewer clear a rare finding.**
