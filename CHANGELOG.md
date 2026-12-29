@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.3 (2026-12-28)
+
+**pr-review, code-first-reviewer: read all of a PR's comments.**
+- `pr-review`: the command for reading inline comments returned only the oldest 30, so on a busy PR the reviewer never saw the newest feedback. It now fetches all pages, and keeps only the fields a reviewer needs so the output is about a tenth of the size.
+- `code-first-reviewer`: Step 2 says to read the PR's comments, but its command showed only the description when run by an agent. It now also runs `gh pr view --comments`.
+
 ## 1.46.2 (2026-12-28)
 
 **Plugin version, and stale or broken commands in six skills.**

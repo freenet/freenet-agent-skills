@@ -58,11 +58,15 @@ gh issue view <ISSUE_NUMBER>          # linked issue (from "Fixes #" / "Closes #
 
 # Existing review feedback — read it so the review ADDRESSES it, not duplicates it:
 gh pr view "$PR" --json comments,reviews
-gh api repos/{owner}/{repo}/pulls/"$PR"/comments   # inline review comments
+# Inline review comments, one JSON object per line:
+gh api --paginate "repos/{owner}/{repo}/pulls/$PR/comments?per_page=100" \
+  --jq '.[] | {id, in_reply_to_id, user: .user.login, path, line, original_line, created_at, body}'
 ```
 
 The `gh api .../comments` call above is the reliable way to get inline comments —
-they are easy to miss.
+they are easy to miss. Keep `--paginate`: without it GitHub returns only the first page,
+oldest first, so the newest comments are silently left out. The `--jq` filter drops bulky
+metadata; if your tool still cuts the output short, save it to a file and read all of it.
 
 **Large diffs:** if the diff exceeds ~2000 changed lines or ~40 files, instruct each
 subagent to review by file batches rather than loading the whole diff into context.
