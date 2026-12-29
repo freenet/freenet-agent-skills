@@ -241,14 +241,23 @@ handler records every uncaught exception. This noise surfaces through
 
 - **CI**, sketched as a bash flow:
   ```bash
+  set -euo pipefail                                # a failed publish must fail the job
   freenet local &                                  # boot local node
-  fdev website init ci-smoke                       # throwaway key
+  node_pid=$!
+  trap 'kill "$node_pid" || true' EXIT             # a leftover node can hang the CI step
+  # fdev connects once and does not retry, so wait until the node answers
+  curl -fsS -o /dev/null --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:7509/
+  fdev website init ci-smoke                       # throwaway key; fails if it already exists
   fdev website publish ./dist/ --key ci-smoke | tee publish.log
-  export FREENET_BASE_URL=$(grep -oE 'http://127\.0\.0\.1:7509/v1/contract/web/[A-Za-z0-9]+/' publish.log | head -1)
+  FREENET_BASE_URL=$(grep -m1 -oE 'http://127\.0\.0\.1:7509/v1/contract/web/[A-Za-z0-9]+/' publish.log) ||
+    { echo "no website URL in publish.log" >&2; exit 1; }
+  export FREENET_BASE_URL
   npx playwright test e2e/production-liveness.spec.ts
   ```
   The skip guard makes the spec a no-op when `FREENET_BASE_URL` is unset,
-  so the same file is safe to keep in offline CI runs.
+  so the same file is safe to keep in offline CI runs. It also means Playwright
+  exits 0 with nothing tested, so a job that is meant to run this spec must
+  fail when it has no URL, as above.
 
 - **Release pipeline** — run post-publish against the production gateway.
   A failure here means publish succeeded but the user-visible app is
