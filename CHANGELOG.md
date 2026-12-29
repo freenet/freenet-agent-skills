@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.4 (2026-12-28)
+
+**release: gates and recovery commands that failed open.**
+- Stopping a cut: the crates.io check asks for the exact version and reads the HTTP status, with a User-Agent. Only a 404 allows deleting the tag and draft; the old command printed `null` or nothing on a 403 or an outage, which read as "not published". The checks that the tag is gone no longer read a failed lookup as "no tag". The cancel waits for the tag's `cross-compile.yml` run to register and to stop, instead of cancelling an empty run id.
+- The River legacy-delegate gate runs with `pipefail`, so `tee` no longer hides exit codes 1 and 2.
+- A partial cross-compile is re-run with `--ref "v$VER"`; on `main` the attach job is skipped.
+- The cascade lists and the manual fallback include `docker-publish.yml` and `release-sync.yml`.
+- The pre-soak lib tests bump the version with `scripts/apply_version_bump.sh`, which also works for a major version. A version already in `Cargo.toml` cannot be cut, and `scripts/release.sh` supports only `--dry-run`; the skill said otherwise.
+
 ## 1.46.3 (2026-12-28)
 
 **pr-review, code-first-reviewer: read all of a PR's comments.**

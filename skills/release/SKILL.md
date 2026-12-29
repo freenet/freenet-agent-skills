@@ -12,9 +12,9 @@ This is the **single entry point** for cutting a freenet-core release. The order
 2. Steps 1-5: version, trigger with the soaked commit as `ship_sha`, watch, verify artifacts, River smoke test.
 3. **Step 6: post-cut monitoring** (telemetry and River-room user reports) through the 0-4h auto-update stagger.
 
-**Do not dispatch a live `release.yml` run or run `scripts/release.sh` until P0-P4 have passed.** No "quick release", "routine patch" or "CI is green" path skips them. The only things you may run beforehand are `scripts/release.sh --dry-run` and `gh workflow run release.yml --field dry_run=true` from a ref that contains the guard from #5939 (current `main`; the bug it fixes is #5936). A dry run pushes no branch and tags nothing (a maintainer's soak hook may still require a soak marker for it). It exercises only the ship-commit checks, the bump and the packaging check, not the token check, the release-branch CI, the tag, Gate A or the publish, so a green dry run is not a gate. Dispatched from a ref older than #5939, `dry_run` still pushes and auto-merges a bump PR.
+**Do not dispatch a live `release.yml` run until P0-P4 have passed.** That workflow is the only way to cut a release: `scripts/release.sh` refuses a live run and supports only `--dry-run`. No "quick release", "routine patch" or "CI is green" path skips them. The only things you may run beforehand are `scripts/release.sh --dry-run` and `gh workflow run release.yml --field dry_run=true` from a ref that contains the guard from #5939 (current `main`; the bug it fixes is #5936). A dry run pushes no branch and tags nothing (a maintainer's soak hook may still require a soak marker for it). It exercises only the ship-commit checks, the bump and the packaging check, not the token check, the release-branch CI, the tag, Gate A or the publish, so a green dry run is not a gate. Dispatched from a ref older than #5939, `dry_run` still pushes and auto-merges a bump PR.
 
-The release pipeline runs entirely in GitHub Actions, and it ships **exactly the commit you soaked** (freenet-core#6362): `release.yml` takes that commit as `ship_sha`, commits the version bump on top of it, pushes the result as branch `release/vX.Y.Z`, waits for ci.yml's full suite on that push, runs `cargo publish --dry-run`, then tags it and creates the draft GitHub release. The tag's `cross-compile.yml` run builds the binaries, runs Gate A, publishes to crates.io and un-drafts. The `release.published` event then auto-triggers `gateway-update.yml` (which HMAC-POSTs each gateway's release-agent), `release-announce.yml` (Matrix and River posts) and `release-sync.yml` (the merge-back of the version bump into `main`). The release never reads `main`'s tip, so **`main` stays open during a cut: no merge freeze**.
+The release pipeline runs entirely in GitHub Actions, and it ships **exactly the commit you soaked** (freenet-core#6362): `release.yml` takes that commit as `ship_sha`, commits the version bump on top of it, pushes the result as branch `release/vX.Y.Z`, waits for ci.yml's full suite on that push, runs `cargo publish --dry-run`, then tags it and creates the draft GitHub release. The tag's `cross-compile.yml` run builds the binaries, runs Gate A, publishes to crates.io and un-drafts. The `release.published` event then auto-triggers `gateway-update.yml` (which HMAC-POSTs each gateway's release-agent), `release-announce.yml` (Matrix and River posts), `docker-publish.yml` (the `ghcr.io/freenet/freenet-core` image) and `release-sync.yml` (the merge-back of the version bump into `main`). The release never reads `main`'s tip, so **`main` stays open during a cut: no merge freeze**.
 
 **The first release after #6362 must ship a SHA that contains both #6361 and #6362.** `validate` refuses an older `ship_sha`, because the tag-triggered workflows run from the tag's tree and an older one would release with the old cascade and no merge-back. The previous release was cut with the PR flow, so `main` already carries its version: cut the next one. CI does **not** exercise a real NATed peer, and it does not exercise the shipping binary's own updater. That is why the preconditions exist.
 
@@ -106,6 +106,7 @@ git -C <river repo> fetch origin
 git -C <river repo> worktree add --detach ~/code/scratch/<id>/river-gate origin/main   # never run it from river/main
 cd ~/code/scratch/<id>/river-gate && git rev-parse HEAD        # record this River SHA
 export CARGO_TARGET_DIR=~/code/scratch/legacy-delegate-gate/target   # shared cache across SHAs
+set -o pipefail      # without it the exit code is tee's, so a failed gate (1 or 2) reads as 0, a pass
 scripts/legacy-delegate-gate.sh --core-rev <ship SHA> 2>&1 | tee ~/code/scratch/<id>/legacy-gate.log
 ```
 
@@ -123,10 +124,14 @@ Unit, simulation and CI tests miss regressions that only real subscription and U
 
   ```bash
   VER=X.Y.Z; T=<scratch dir>           # $SHIP from P1 step 1
-  git -C "$R" worktree add --detach "$T" "$SHIP" && cd "$T"
-  sed -i "s/^version = \".*\"/version = \"$VER\"/" crates/core/Cargo.toml   # a minor bump also needs fdev's `freenet` dependency bumped
-  cargo test -p freenet --lib
+  # The pipeline's own rewrite. It also moves fdev's `freenet` dependency, without which a major bump does not resolve.
+  # fdev keeps its version here; release.yml picks the real one. The `&&` chain keeps a failed step from editing or testing another tree.
+  git -C "$R" worktree add --detach "$T" "$SHIP" && cd "$T" &&
+    FDEV_VER=$(grep -m1 '^version' crates/fdev/Cargo.toml | cut -d'"' -f2) &&
+    bash scripts/apply_version_bump.sh "$VER" "$FDEV_VER" && cargo test -p freenet --lib
   ```
+
+  For a new **major** version, also run the next-major rehearsal on the ship commit first (freenet-core `docs/RELEASING.md`, "Rehearsing a major version bump").
 
   Any failure blocks the soak: fix it on `main` (for a marker test, record what the release ships, as RELEASING.md describes), pick the new `origin/main` HEAD as `$SHIP`, and re-run. `$SHIP` must be the SHA you soak and dispatch. Why: a marker test that fails in the release branch's CI, after the soak, costs a fix PR and a re-soak.
 
@@ -172,7 +177,7 @@ Before Step 2, tell the user which gates ran and what each returned: P0-P3 (incl
 ## Arguments
 
 - If an argument is provided (e.g., `/release 0.2.65`), use it as the target version.
-- If no argument is provided, increment the patch of the latest published release (`$LAST_TAG` from P1). `main`'s `Cargo.toml` lags a release until its merge-back PR lands, so do not derive the version from it alone. If `crates/core/Cargo.toml` at `$SHIP` is already above the latest release (a PR bumped it on purpose, e.g. for a minor), use that version as-is. The pre-flight refuses a version that is not above both.
+- If no argument is provided, increment the patch of the latest published release (`$LAST_TAG` from P1). `main`'s `Cargo.toml` lags a release until its merge-back PR lands, so do not derive the version from it alone. The pre-flight refuses a version that is not above **both** the latest release and `crates/core/Cargo.toml` at `$SHIP`; an equal one is refused too, because the bump commit would be empty. So never bump `Cargo.toml` on `main` ahead of a release, not even for a minor or major: pass the new version as the input. If a PR has already bumped it above the latest release, that exact version cannot be cut from `$SHIP`: either pick a higher one, or revert the bump on `main` and soak the new commit.
 - **Always pass the chosen version to the workflow explicitly (`--field version=X.Y.Z`). Never leave `version` blank.** A blank input makes `release.yml` auto-bump the patch of the latest **crates.io** release, which ignores `Cargo.toml` and can differ from the version you confirmed with the user.
 
 ## Step 1: Determine Version and Show Changelog
@@ -248,27 +253,62 @@ To stop a run before the tag (for example, a problem found in the soak peer's lo
 ```bash
 gh run cancel "$RUN_ID" --repo freenet/freenet-core --force
 gh run view "$RUN_ID" --repo freenet/freenet-core --json status,jobs \
-    -q '.status, (.jobs[] | "\(.name): \(.status) \(.conclusion)")'    # "Create GitHub release" must not be success
-git ls-remote --tags origin "v$VER"                                       # must print nothing
+    -q '.status, (.jobs[] | "\(.name): \(.status) \(.conclusion)")'    # first line must be completed, and "Create GitHub release" not success
+TAGS=$(git ls-remote --tags https://github.com/freenet/freenet-core.git "refs/tags/v${VER:?}") && echo "tag: ${TAGS:-none}" || echo "tag: UNKNOWN"   # must say none
 ```
 
-If the cancel lost the race and `v$VER` exists, act fast. The tag's `cross-compile.yml` run reaches `attach-to-release` about 25 minutes after the tag push, and that job runs Gate A and then publishes to crates.io. Cancel it first:
+The cancel only takes effect after a delay, and until the run's status is `completed` it can still push the tag. Repeat the last two commands until it is; an earlier `tag: none` proves nothing.
+
+If the cancel lost the race and `v$VER` exists, act fast. The tag's `cross-compile.yml` run reaches `attach-to-release` about 25 minutes after the tag push, and that job runs Gate A and then publishes to crates.io. Cancel it first. The run can take a while to register after the tag push, so wait for it, and cancel every active run for the tag (a manual dispatch queues behind the first one). The block can take several minutes, so give it a command timeout of 10 minutes or more:
 
 ```bash
-CC_ID=$(gh run list --workflow cross-compile.yml --repo freenet/freenet-core --branch "v$VER" --limit 1 \
-    --json databaseId -q '.[0].databaseId')
-gh run cancel "$CC_ID" --repo freenet/freenet-core --force
-curl -s https://crates.io/api/v1/crates/freenet | jq -r .crate.max_version   # must be the PREVIOUS version, not $VER
+VER=X.Y.Z                               # the version you are stopping
+CC_IDS=""
+for _ in $(seq 18); do                  # up to 3 minutes
+  CC_IDS=$(gh run list --workflow cross-compile.yml --repo freenet/freenet-core --branch "v$VER" --limit 20 \
+      --json databaseId,status -q '.[] | select(.status != "completed") | .databaseId // empty')
+  [ -z "$CC_IDS" ] || break
+  sleep 10
+done
+[ -n "$CC_IDS" ] || echo "NOTHING CANCELLED: no active cross-compile run found for v$VER"
+for id in $CC_IDS; do
+  gh run cancel "$id" --repo freenet/freenet-core --force || echo "cancel of $id FAILED"
+done
+for id in $CC_IDS; do
+  for _ in $(seq 24); do                # up to 2 minutes; until it has stopped it can still publish
+    STATUS=$(gh run view "$id" --repo freenet/freenet-core --json status -q .status)
+    [ "$STATUS" != completed ] || break
+    sleep 5
+  done
+  echo "cross-compile run $id: ${STATUS:-unknown}"   # must say completed
+done
 ```
+
+While a run says anything but `completed`, repeat the block and do not go on. `NOTHING CANCELLED` means that the run has already finished, that it never started (`RELEASE_PAT` missing or expired), or that `gh` failed (its error is printed above). Find out which with `gh run list --workflow cross-compile.yml --repo freenet/freenet-core --branch "v$VER"`, and go on only when that command works and shows no active run.
 
 `--force` also stops the `always()` canary-failure notifier. If it posts anyway, add a note to the dev channel saying the cancel was deliberate and is not an auto-update failure.
 
-**If crates.io already shows `$VER`, the crates are published. Do NOT roll back; stop and escalate to the user.** Otherwise, delete the tag and the draft release. `release-rollback.sh` must run from the root of a freenet-core checkout, because it uses that checkout's git remote. It asks for an interactive `yes`; in a non-interactive shell, pipe it in, or it aborts and deletes nothing:
+**The crates.io check.** Only now ask whether `$VER` was published. Ask for that exact version and read the HTTP status. Do not parse the body or use `cargo search`: crates.io answers 403 to a request without a descriptive User-Agent, which a body parse turns into `null` or nothing, and the search index lags. Both can make a published version look unpublished.
+
+```bash
+VER=X.Y.Z                               # the version you are stopping or rolling back
+CODE=$(curl -sS -o /dev/null -w '%{http_code}' -A 'freenet-release-driver' \
+    --max-time 30 --retry 3 --retry-all-errors \
+    "https://crates.io/api/v1/crates/freenet/$VER") || CODE=curl-failed
+[[ "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || CODE="bad version '$VER'"   # a mistyped version would also get 404
+case "$CODE" in
+  200) echo "PUBLISHED: do NOT roll back" ;;
+  404) echo "NOT PUBLISHED: the tag and draft may be deleted" ;;
+  *)   echo "UNKNOWN ($CODE): treat as published until a re-run answers 200 or 404" ;;
+esac
+```
+
+**On `PUBLISHED`, the crates are out. Do NOT roll back; stop and escalate to the user.** On `UNKNOWN`, delete nothing and run the check again. **Only on `NOT PUBLISHED`**, delete the tag and the draft release. `release-rollback.sh` must run from the root of a freenet-core checkout, because it uses that checkout's git remote. It asks for an interactive `yes`; in a non-interactive shell, pipe it in, or it aborts and deletes nothing:
 
 ```bash
 cd <your freenet-core checkout>
 printf 'yes\n' | ./scripts/release-rollback.sh --version "$VER"   # deletes the tag and the GitHub release; no --yank-crates
-git ls-remote --tags origin "v$VER"                               # must now print nothing
+TAGS=$(git ls-remote --tags https://github.com/freenet/freenet-core.git "refs/tags/v${VER:?}") && echo "tag: ${TAGS:-none}" || echo "tag: UNKNOWN"   # must say none
 ```
 
 Nothing reached `main` (the merge-back fires only on publish), so a re-cut of the **same** `$VER` is native: land any fix on `main` through a normal PR, start again from P0 with a soak of the fixed commit, and dispatch the same `version` with the new `ship_sha`. `update_versions` replaces `release/v$VER`. Delete the old draft first, or `create_release` refuses it as stale, after the release branch's whole CI run. freenet-core `scripts/RELEASE_RECOVERY.md`, "Re-cutting the same version", has the details. Tell the user what happened and agree the version.
@@ -302,8 +342,9 @@ VER=X.Y.Z
 cargo search freenet --limit 1                                  # new version
 cargo search fdev --limit 1                                     # bumped fdev
 gh release view "v$VER" --repo freenet/freenet-core --json assets --jq '.assets[].name'
-gh run list --workflow gateway-update.yml --repo freenet/freenet-core --limit 1
-gh run list --workflow release-announce.yml --repo freenet/freenet-core --limit 1
+for w in gateway-update release-announce docker-publish release-sync; do   # the release.published cascade
+  echo "== $w"; gh run list --workflow "$w.yml" --repo freenet/freenet-core --branch "v$VER" --limit 1
+done
 ```
 
 **Required assets:** the `freenet-*` and `fdev-*` archives for linux-musl (x86_64, aarch64), apple-darwin (x86_64, aarch64) and windows-msvc (`.zip`), `freenet.exe`, `Freenet-X.Y.Z.dmg` and `Freenet.dmg`, `SHA256SUMS.txt`, `SHA256SUMS.txt.sig` and, from the first hybrid-signed release (planned as 0.2.172), `SHA256SUMS.txt.sigset`.
@@ -328,7 +369,7 @@ A failure in the previous-release or oldest-release check means nodes already in
 
 **Lost or retired signing key:** follow the manual recovery runbook in freenet-core `docs/RELEASING.md`, "Recovery signing". The recovery seed is offline with Ian, so ask him. Never generate or commit new key sets on your own.
 
-Both cascade runs should show recent runs started after the release. If either is missing, `RELEASE_PAT` may have expired (see freenet-core's AGENTS.md).
+All four cascade workflows should show a run for `v$VER`. If any is missing, `RELEASE_PAT` may have expired (see freenet-core's AGENTS.md, and "The cascade didn't fire" under Common Workflow Failures). A run you dispatch by hand is listed under `main`, not under the tag.
 
 ## Step 5: River Compatibility Smoke Test
 
@@ -366,7 +407,7 @@ Watch for log spam (it can fill disks within hours), new error patterns, connect
 
 A published release cannot be rolled back across the network: the release-agent refuses downgrades, so peers that have updated stay updated. Recovery is a new patch release carrying the fix. `docs/RELEASING.md` ("Rollback") has that command and the operator path for downgrading a gateway directly.
 
-`release-rollback.sh` removes the tag and GitHub release. It does not move any peer back. Use it for a cut that has not reached users, and only after the crates.io check in Step 3.
+`release-rollback.sh` removes the tag and GitHub release. It does not move any peer back. Use it for a cut that has not reached users, and only when the crates.io check in Step 3 ("If you need to stop a cut") says `NOT PUBLISHED`. `--yank-crates` is the exception: it is for a published version, and only when the user has explicitly decided to yank it.
 
 ```bash
 # From the root of a freenet-core checkout. Each prompts for "yes"; pipe it in a non-interactive shell.
@@ -378,9 +419,16 @@ A published release cannot be rolled back across the network: the release-agent 
 ## Common Workflow Failures
 
 - **`wait_for_ci` is slow or failed.** It waits for ci.yml's full suite (Unit & Integration, Simulation, NAT Validation) on the push to `release/vX.Y.Z`: expect 20-30 min, timeout 75. A real failure means the ship commit is not releasable: fix it on `main`, soak the new commit, and dispatch again with the new `ship_sha` (the same version is fine). freenet-core `docs/RELEASING.md`, "`wait_for_ci` failed", covers the other cases. Never tag around it by hand.
-- **`create_release` says "Stale release vX.Y.Z".** A draft from an earlier cut of the same version exists. It refuses before the tag push, so nothing has started: check crates.io, delete the draft, re-run the job.
-- **The cascade didn't fire after `release.published`.** `RELEASE_PAT` is missing or expired. The manual fallback is `gh workflow run gateway-update.yml --field version=X.Y.Z` and `gh workflow run release-announce.yml --field version=X.Y.Z`.
-- **Cross-compile attached partial binaries.** Find the failed target with `gh run view <run-id> --log-failed`, then re-run it with `gh run rerun <run-id> --failed`, or with `gh workflow run cross-compile.yml`.
+- **`create_release` says "Stale release vX.Y.Z".** A draft from an earlier cut of the same version exists. It refuses before the tag push, so nothing has started: run the crates.io check in Step 3, delete the draft only on `NOT PUBLISHED`, and re-run the job.
+- **The cascade didn't fire after `release.published`.** `RELEASE_PAT` is missing or expired. Renew it first, because `release-sync.yml` refuses to run without it. Then dispatch whichever of the four did not run:
+
+  ```bash
+  gh workflow run gateway-update.yml   --repo freenet/freenet-core --field version=X.Y.Z
+  gh workflow run release-announce.yml --repo freenet/freenet-core --field version=X.Y.Z
+  gh workflow run docker-publish.yml   --repo freenet/freenet-core --field tag=vX.Y.Z      # `tag`, with the v; do not add --ref
+  gh workflow run release-sync.yml     --repo freenet/freenet-core --field version=X.Y.Z
+  ```
+- **Cross-compile attached partial binaries.** Find the failed target with `gh run view <run-id> --log-failed`, then re-run it with `gh run rerun <run-id> --failed`, or, if no run for the tag is still active, start a new one with `gh workflow run cross-compile.yml --repo freenet/freenet-core --ref "v$VER"`. The `--ref` must be the tag: `attach-to-release` is skipped on any other ref, so a run on `main` goes green and attaches nothing.
 - **Re-announcing by hand.** Check that every required asset is attached first. The automatic cascade waits for `release.published`, which fires only after the binaries exist; a manual re-trigger does not wait.
 - **A draft release has NO Windows assets.** Windows Authenticode signing is fail-closed by design. The `Verify signatures` step throws before upload, so an empty Windows slot is the expected shape of a signing failure. Read that step's output first. **Never strip the signing steps** to force a release through.
 
@@ -400,7 +448,7 @@ The release is complete when all of these hold:
 - ✓ the dispatch's `ship_sha` was the soaked SHA, and the tag's commit is that SHA plus version files only (`wait_for_ci` checks this before tagging)
 - ✓ crates.io shows the new version for both `freenet` and `fdev`
 - ✓ the GitHub release is tagged, with all required assets attached
-- ✓ the `gateway-update.yml` and `release-announce.yml` cascade runs succeeded, and the `release-sync.yml` merge-back PR merged
+- ✓ the `gateway-update.yml`, `release-announce.yml` and `docker-publish.yml` cascade runs succeeded, and the `release-sync.yml` merge-back PR merged
 - ✓ the River smoke test passes
 - ✓ gateways run the new version and their logs are clean
 - ✓ telemetry stayed healthy against the P3 baseline through the full 0-4h stagger
