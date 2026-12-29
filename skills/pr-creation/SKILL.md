@@ -32,10 +32,12 @@ git worktree add ../fix-<issue> -b fix-<issue> origin/main
 ```bash
 cargo fmt
 cargo clippy --all-targets --all-features
-cargo test
+cargo test -p <crate> <module or test name>   # the tests for what you changed
 ```
 
-Fix all warnings and errors before pushing.
+Fix all warnings and errors before pushing. Check that the test summary counts your tests: a filter that matches nothing passes. Leave the full suites to CI, which runs them on every PR; do not repeat them locally after each review fix or rebase.
+
+**freenet-core only:** if the branch changes Rust code in `crates/core`, also run plain `cargo test -p freenet --lib` once per branch, when the code is ready for review. CI uses nextest, which gives each test its own process, so only this run can show tests interfering with each other. Repeat it only if later edits touch process-global state or test harness code that other tests share. Details are in freenet-core's `.claude/rules/git-workflow.md`.
 
 ### Choosing the right test level
 
@@ -146,7 +148,7 @@ freenet-core keeps path-scoped rules in `.claude/rules/`. Before pushing code th
 ## Checklist Before Merging
 
 - [ ] Title passes the Conventional Commits check; description explains WHY
-- [ ] fmt, clippy and tests pass locally; CI is green on the current HEAD
+- [ ] fmt, clippy and the tests listed under "Run Local Checks" pass locally; CI is green on the current HEAD
 - [ ] Regression test fails without the fix; the CI gap is closed in this PR
 - [ ] Simulation health metrics asserted if routing/topology/operations/subscriptions changed
 - [ ] Relevant `.claude/rules/` sections read

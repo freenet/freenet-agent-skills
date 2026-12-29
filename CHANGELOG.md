@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.12 (2026-12-29)
+
+**pr-creation, systematic-debugging: run the tests for what changed, not the full suite before every push.** CI runs the full suites on every PR, but agents followed the old `cargo test` line again after each review fix. In five days, repeat runs within a single task used 23 CPU hours on one machine. For freenet-core changes to Rust code in `crates/core`, one plain `cargo test -p freenet --lib` per branch stays, because CI's nextest cannot show tests interfering with each other.
+
 ## 1.46.11 (2026-12-28)
 
 **pr-review: setup works from a leftover review worktree.** Step 1 now moves to the main checkout before it fetches and removes an old review worktree. Run from inside that worktree, it used to delete its own directory and fail with "Unable to read current working directory". Cleanup now returns to the main checkout. The PR commit comes from GitHub by SHA instead of `FETCH_HEAD`, which concurrent reviews in one checkout overwrite. The CI version check compares with the current tip of the base branch, so a bump that a PR merged in from the base branch no longer counts as its own.
