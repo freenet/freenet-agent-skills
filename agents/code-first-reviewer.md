@@ -34,6 +34,7 @@ Document your understanding before proceeding.
 NOW read the PR description and comments:
 ```bash
 gh pr view <NUMBER>
+gh pr view <NUMBER> --comments   # the first command omits comments when not run in a terminal
 ```
 
 ### Step 3: Compare and Report
