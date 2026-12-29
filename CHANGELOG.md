@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.6 (2026-12-28)
+
+**dapp-builder: check that a record belongs under its map key.** The set-merge example in `contract-patterns.md` now skips a record whose map key is not the key of the member it names. The new text covers maps with several signers and with one, the same check in `validate_state`, how to test both, and how to carry old state over. Rule 6 in `SKILL.md` points to it. If you copied the earlier example, add both checks; in a published contract that is a re-key.
+
 ## 1.46.5 (2026-12-28)
 
 **dapp-builder: the CI smoke-test recipe fails when the publish fails.** In `production-smoke-testing.md`, a failed `fdev website publish` left `FREENET_BASE_URL` empty, the spec skipped its only test, and the job passed with nothing tested. This could happen to a good site too, because the recipe published without waiting for the node to start. It now stops on any failed command, waits for the node to answer before publishing, exits with an error when the publish log has no website URL, and stops the node at the end. If you copied the old recipe, check that your job's log shows the test passed and was not skipped.

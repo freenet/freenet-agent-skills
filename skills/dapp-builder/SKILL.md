@@ -61,7 +61,9 @@ not present it as an official Freenet client without the Freenet Project's appro
    core bug). Never store frequently updated live data inside a web container contract
    (`contract-patterns.md` → "Outbound Bandwidth Budgets and Throttling").
 6. Every field in state must be covered by a cryptographic signature, because peers can edit
-   anything unsigned. Test that tampering with each signed field fails verification. Every host
+   anything unsigned. Test that tampering with each signed field fails verification. A valid
+   signature does not show that a record belongs under its map key: check that too, in the merge
+   and in `validate_state` (`contract-patterns.md` → "Set-Based Operations"). Every host
    runs `update_state` on every update, so verify only the records an update adds, opt in to
    `update_validates`, and build the crypto crates for speed (`contract-patterns.md` →
    "Update Cost: Verify Only What Is New").
