@@ -192,6 +192,11 @@ pub struct MembersV1 {
 impl MembersV1 {
     fn merge(&mut self, other: &MembersV1, params: &RoomParameters) {
         for (key, member) in &other.members {
+            // The sender picks the map key and no signature covers it, so check
+            // that it is the key of the member this record names.
+            if *key != member.member_vk.to_bytes() {
+                continue;
+            }
             // Verify from the record and parameters, never from held state:
             // what is held depends on what arrived first.
             if member.verify(params).is_err() {
@@ -212,6 +217,31 @@ impl MembersV1 {
     }
 }
 ```
+
+**Check that every record belongs under its map key.** A valid signature shows who signed a
+record, not where it belongs. Without the key check above, anyone can take a validly signed
+record, their own included, and file it under another member's key, replacing that member's
+record. Do this for every map of signed records:
+
+- **Where several parties sign** (`MembersV1`, and `MessagesV1` below), compute the key from the
+  record's signed fields and require the map key to equal it. Where the key names the signer, take
+  that part from the key the signature verifies under. Adding the map key to the signed bytes is
+  not a substitute: a member can sign another member's key with their own.
+- **Where one key signs every record**, such as the owner's in "Cryptographic Verification" below,
+  it is enough to pass the map key to `verify` as part of the signed bytes.
+- **In a delta**, send a list of records and compute each key on arrival.
+- **In `validate_state`**, make the same check and reject the state on a mismatch. A peer that does
+  not hold the contract yet stores a PUT after validation only, without running the merge.
+- **Test the merge twice.** Give it one member's valid record under another member's key, first with
+  that key empty and then with it held by a record that loses the tie-break. Otherwise the test can
+  pass without the check. Include a correctly filed record and assert that it still lands. Assert
+  too that `validate_state` refuses a state holding the misfiled record.
+- **In a published contract**, adding the check is a re-key (`upgrade-and-migration.md`). One
+  misfiled record in the old state would make the new `validate_state` refuse all of it, so when you
+  carry the state over, re-file each record that verifies under its computed key, through the merge.
+  Test that with an old state holding a misfiled record. If old records do not carry enough signed
+  fields to compute the key, or `verify` now covers more bytes, every old record fails: see
+  `upgrade-and-migration.md` → "A New Version Must Accept Old State" first.
 
 ### 2. Timestamp-Based Ordering
 
