@@ -1,7 +1,6 @@
 ---
 name: linux-test
 description: Run integration tests that require Linux (full loopback range 127.x.x.x) via Docker. Use when a test fails on macOS with "Can't assign requested address" or when the user says "/linux-test".
-user_invocable: true
 license: LGPL-3.0
 ---
 

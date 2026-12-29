@@ -84,11 +84,12 @@ browser.
 
 ## Reading logs
 
-Logs are `<log-dir>/freenet.YYYY-MM-DD-HH.log`; the glob `freenet.*.log` also matches the WARN-only
-`freenet.error.*.log`. Release builds log at INFO and above whatever `--log-level` says.
+Logs are `<log-dir>/freenet.YYYY-MM-DD-HH.log`, with the hour in UTC, not local time; the glob
+`freenet.*.log` also matches the WARN-only `freenet.error.*.log`. Release builds log at INFO and
+above whatever `--log-level` says.
 
 ```bash
-tail -f <log-dir>/freenet.$(date +%Y-%m-%d-%H).log
+tail -f <log-dir>/freenet.$(date -u +%Y-%m-%d-%H).log
 grep -i "delegate\|contract\|websocket\|error" <log-dir>/freenet.*.log | tail -50
 grep "<transaction id>" <log-dir>/freenet.*.log     # follow one operation
 ```
