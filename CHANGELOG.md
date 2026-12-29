@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.5 (2026-12-28)
+
+**dapp-builder: the CI smoke-test recipe fails when the publish fails.** In `production-smoke-testing.md`, a failed `fdev website publish` left `FREENET_BASE_URL` empty, the spec skipped its only test, and the job passed with nothing tested. This could happen to a good site too, because the recipe published without waiting for the node to start. It now stops on any failed command, waits for the node to answer before publishing, exits with an error when the publish log has no website URL, and stops the node at the end. If you copied the old recipe, check that your job's log shows the test passed and was not skipped.
+
 ## 1.46.4 (2026-12-28)
 
 **release: gates and recovery commands that failed open.**

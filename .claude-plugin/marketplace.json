@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "freenet",
-      "version": "1.46.4",
+      "version": "1.46.5",
       "description": "Freenet development skills - dApp builder, local development, PR creation and review, releases, debugging and Linux test running",
       "source": "./",
       "strict": false,
