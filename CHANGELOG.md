@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.8 (2026-12-28)
+
+**dapp-builder: a user's own node also limits delegate secrets.** `delegate-patterns.md` said a user's own node has no secret quota. From freenet-core 0.2.177 (freenet-core#6819) it refuses writes that would grow one delegate's secrets past 64 MiB by default. The guide now states the limit, the 4 KiB charge per file, how overwrite snapshots count, the 16 MiB limit on one value, and what still works once the limit is reached. The contract-state backup advice and rule 11 in `SKILL.md` mention it too.
+
 ## 1.46.7 (2026-12-28)
 
 **dapp-builder: background runs can message other delegates.** `delegate-patterns.md` said a contract-notification, lifecycle or wake-up run could not message another delegate, and that a target's reply was filtered out. Both have worked since freenet-core 0.2.164 (freenet-core#6335, freenet-core#6340). It now gives the limits (16 attempts per node-started run, one reply per message, no self-messages, no delivery guarantee) and tells receiving delegates to authorize on the caller's key and not to assume a client is present.

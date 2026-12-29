@@ -304,8 +304,28 @@ Secret storage, per user, on a hosted-mode node:
   cap. From then on every save failed, and every load re-ran the migration.
   Compaction (freenet/river#968) freed ~12 MB in one load.
 
-A user's own node has no secret quota today, but the same habits bound its disk
-use and migration time.
+Secret storage, per delegate, on a user's own node (v0.2.177 and later):
+
+- **Quota:** 64 MiB per delegate by default. The node's owner can change it with
+  `--local-delegate-secret-quota` (bytes; `0` disables it), so do not count on
+  more. A re-keyed delegate starts with its own allowance; the old generation's
+  secrets stay charged to the old key.
+- **Every file is charged in whole 4 KiB units**, so a 100-byte secret costs
+  4 KiB and the default allows at most 16,384 files. Pack many tiny values into
+  fewer secrets, but keep each one under 16 MiB: from v0.2.177 any node, hosted
+  or not, refuses a larger value whatever the quota, unless it overwrites one at
+  least as large.
+- **Overwrite history counts too.** The node keeps snapshots of replaced values.
+  When space runs out it deletes the oldest ones first, but never a key's newest
+  snapshot, so an overwritten secret can cost its current size plus an earlier
+  one. Rewriting a large value smaller therefore may not free its old size;
+  removing the secret frees both.
+- **A write that would still grow the total past the quota is refused** with the
+  same generic failed store as above. An overwrite that is no larger still
+  works, and removing a secret frees its space and its snapshots' space.
+
+Nodes before v0.2.177 do not enforce this quota. The habits above also keep disk
+use and migration time down.
 
 Unprompted runs of a delegate whose app holds the Background grant are budgeted.
 Loop time is charged to a per-delegate duty balance (1% of wall time, 10 s burst)
@@ -671,8 +691,9 @@ not `NotFound`, so handle both.
   backup cannot bring back a deleted record.
 - A backup is a secret like any other, so it stays under the old delegate key
   until migration moves it.
-- A backup counts against a hosted node's per-user secret quota (see "Resource
-  Limits"), once per delegate generation still holding it. Back up only state
+- A backup counts against the secret quota (see "Resource Limits"): per delegate
+  on a user's own node, and per user on a hosted node, where it counts once per
+  delegate generation still holding it. Back up only state
   that is small, or only the part the contract could not recover, and compact
   old generations' copies after migrating.
 
