@@ -243,7 +243,8 @@ Put every crate in an app on one stdlib line. A WASM cannot link two stdlibs
 
 A new app starts on the newest of both; check crates.io. On a live app a stdlib bump is
 a re-key, so follow `upgrade-and-migration.md`. River moved from stdlib 0.8.5 to
-the 0.12 line that way. An app not yet ready to re-key stays on 0.8.x.
+0.12.2 (with `freenet-migrate` 0.8) that way. An app not yet ready to re-key stays on
+0.8.x (with `freenet-migrate` 0.7.x).
 
 Below stdlib 0.11.0 a delegate crate exposes `DelegateCtx` write and subscribe methods
 no node implements: calling one compiles, publishes, and fails at module instantiation.
@@ -320,7 +321,7 @@ Measured 2026-10-26 (ed25519-dalek `verify_strict` in a wasmtime host configured
 
 **Apply this to a new contract, or as part of a planned re-key with migration (`references/upgrade-and-migration.md`), never as a quiet rebuild of a deployed contract.**
 
-**Budget the time per call, measured in WASM.** The node limits each contract call to 5 s. One incoming full-state update runs `validate_state` on the incoming state, `update_state`, then `validate_state` on the result, each a separate call, so the largest valid state AND the merge of two such states must each finish well under that limit. Native `cargo test` timings say nothing about this: in WASM a signature check costs about 5-8x native. Build the largest state your caps allow, time `validate_state` and `update_state` on the release WASM in a wasmtime host, and set the caps from that measurement. If the caps you need still do not fit, the limit is signature cost inside WASM; native-speed verification for contracts is tracked in [freenet-core#6000](https://github.com/freenet/freenet-core/issues/6000).
+**Budget the time per call, measured in WASM.** The node limits each contract call to 5 s. One incoming full-state update runs `validate_state` on the incoming state, `update_state`, then `validate_state` on the result, each a separate call, so the largest valid state AND the merge of two such states must each finish well under that limit. Native `cargo test` timings say nothing about this: in WASM a signature check costs about 5-8x native. Build the largest state your caps allow, time `validate_state` and `update_state` on the release WASM in a wasmtime host, and set the caps from that measurement. If the caps you need still do not fit, the limit is signature cost inside WASM. Check fewer signatures per call or lower the caps: a host function for native-speed verification was closed as not planned ([freenet-core#6000](https://github.com/freenet/freenet-core/issues/6000)).
 
 ## Build verification
 
@@ -360,7 +361,7 @@ Put the check in the canonical build script, so it runs on the path `publish` ac
 ## Testing with local mode
 
 1. **Unit tests** for state logic: no node. Merge-law tests (`merge-law-compliance.md` → "Testing"), serialization round-trips, validation.
-2. **`freenet local`** for contract state logic and UI wiring: a standalone executor, WebSocket API at `127.0.0.1:7509`, operations complete immediately, subscribe is a no-op. **Do not use it to test a delegate's contract access.** A delegate's contract GET/PUT/UPDATE/SUBSCRIBE, notifications and wake-ups silently do nothing there; that needs `freenet network` (see the `local-dev` skill and `delegate-patterns.md`, "`freenet local` Does Not Run the Delegate Contract Loop").
+2. **`freenet local`** for contract state logic and UI wiring: a standalone executor, WebSocket API at `127.0.0.1:7509`, operations complete immediately. An explicit `Subscribe` request delivers updates made on that node, but the `subscribe` flag on a `Get` or `Put` is ignored, so send `Subscribe` separately. **Do not use it to test a delegate's contract access.** A delegate's contract GET/PUT/UPDATE/SUBSCRIBE, notifications and wake-ups silently do nothing there; that needs `freenet network` (see the `local-dev` skill and `delegate-patterns.md`, "`freenet local` Does Not Run the Delegate Contract Loop").
 3. **`fdev test --nodes N single-process`** for network behavior: simulated nodes in one process. Flags go before `single-process`.
 
 ```bash

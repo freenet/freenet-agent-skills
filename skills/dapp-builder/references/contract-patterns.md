@@ -126,7 +126,7 @@ digests disagree, and it sets the floor for how cheaply a peer can be brought up
 Nodes protect their own upload bandwidth by bounding how much any single contract can put on
 the wire. Design your contract and update rate for those limits from v1:
 
-- **Per-contract outbound byte budget (rolling out in freenet-core#5057):** Each node bounds
+- **Per-contract outbound byte budget (since node v0.2.171, freenet-core#5057):** Each node bounds
   outbound broadcast bytes per contract with a token bucket (a burst allowance for normal
   interactive spikes or initial syncs, plus a sustained refill rate capped against the node's
   configured upload limit). This applies **regardless of subscriber count** and regardless of
@@ -485,7 +485,7 @@ key (`identity-and-addressing.md`).
 
 ## River Contract Reference
 
-See [River's room-contract](https://github.com/freenet/river/tree/main/contracts/room-contract/src/lib.rs) for a complete implementation, and River's `AGENTS.md` under "Contract Upgrade" for the full upgrade runbook.
+See [River's room-contract](https://github.com/freenet/river/blob/main/contracts/room-contract/src/lib.rs) for a complete implementation. For upgrades, River's [`contract-upgrade.md`](https://github.com/freenet/river/blob/main/.claude/rules/contract-upgrade.md) covers how clients follow a room to its new key, and [`delegate-migration.md`](https://github.com/freenet/river/blob/main/.claude/rules/delegate-migration.md) has the migration workflow for a WASM change.
 
 State components in [common/src/room_state/](https://github.com/freenet/river/tree/main/common/src/room_state):
 - `configuration.rs`

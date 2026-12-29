@@ -61,10 +61,9 @@ where one algorithm can be swapped out. The rules below follow that advice.
      must never drop a post-quantum family. Otherwise a forger who can break Ed25519 rewrites
      the configuration down to Ed25519 only.
 5. **Include verifiers for two post-quantum families**, ML-DSA and SLH-DSA, even if you
-   require only one, once a stable SLH-DSA implementation is available (through the shared
-   crate, or a stable `slh-dsa` release; don't pin a release candidate into WASM). A contract
-   id is the hash of its code, so adding a verifier later is a re-key. If the code already
-   has one, switching algorithms is a configuration change.
+   require only one. For SLH-DSA, use `freenet-crypto` 0.1.1 or later with its `slh-dsa`
+   feature. A contract id is the hash of its code, so adding a verifier later is a re-key. If
+   the code already has one, switching algorithms is a configuration change.
 6. **Hash the key set into the parameters; keep the keys in state.**
    - ML-DSA and ML-KEM keys are 1.2-2.6 KB, so a contract parameter or link that embeds one
      becomes unusable.
@@ -106,20 +105,25 @@ Budget state for these sizes from the start (`contract-patterns.md` on state siz
   above: tagged `VerifyingKeySet`/`SignatureSet`, `verify(required, ..)` and `verify_exact`
   with `HYBRID_DEFAULT` (Ed25519 + ML-DSA-65), `key_set_id` for parameters, and the hybrid KEM
   (`KemSecretKey::from_seed`, `encapsulate` with caller-supplied coins). Its default features
-  build for `wasm32-unknown-unknown` without `getrandom`; leave its `slh-dsa` feature off in
-  shipped WASM until that dependency has a stable release. Every output byte is a wire format, so
-  **commit `Cargo.lock`**: a dependency bump re-keys your contracts and delegates.
+  build for `wasm32-unknown-unknown` without `getrandom`. Every output byte is a wire format, so
+  **commit `Cargo.lock`**: a dependency bump re-keys your contracts and delegates. Two
+  features are off by default and safe in WASM:
+  - `serde`: needed to derive `Serialize`/`Deserialize` on a struct that holds a
+    `VerifyingKeySet` or `SignatureSet`.
+  - `slh-dsa`: SLH-DSA-SHA2-128s, for the verifier in rule 5. Use 0.1.1 or later, which pins
+    the final `slh-dsa` 0.2.0; 0.1.0 pinned a release candidate.
+- **Don't assume SLH-DSA signing fits in a delegate call.** Verifying takes about 1 ms natively,
+  but signing takes about 0.75 s natively on a desktop and longer in WASM, against the node's
+  default limit of 5 s per call. Measure it in WASM on slow hardware, or sign in a native tool.
 - **Store or hash only what `verify_exact` accepted.** `verify` ignores extra entries, so a
   set that passed it can carry entries anyone added. Even an exact set is not a unique
   function of the payload, because the signer can produce other valid ML-DSA signatures, so
   never use signature bytes as an id.
 - **If you must use RustCrypto directly,** use `ml-kem` >= 0.3.4 and `ml-dsa` >= 0.1.2 (earlier
-  versions lack timing and zeroization fixes), `default-features = false` (the `ml-dsa`
+  versions lack timing and zeroization fixes), `slh-dsa` >= 0.2.0 (the first final 0.2 release), `default-features = false` (the `ml-dsa`
   defaults pull in `getrandom`, which the node's WASM runtime cannot instantiate), and enable
   `alloc` and `zeroize`. None of these crates has been audited, which is one more reason to
   stay hybrid.
-- **Check `slh-dsa`'s release status before pinning it.** It was still a release candidate in
-  December 2026.
 - **Don't use aws-lc-rs in contracts or delegates.** It does not build for
   `wasm32-unknown-unknown`.
 - **Avoid the `pqcrypto-*` crates** (C bindings, stale) and pre-standard Kyber or Dilithium
@@ -149,7 +153,7 @@ Budget state for these sizes from the start (`contract-patterns.md` on state siz
 - [ ] The required algorithms come from parameters or owner-signed configuration, not from
       the signer.
 - [ ] The tag is inside the signed bytes.
-- [ ] Verifiers for both ML-DSA and SLH-DSA are in the contract (once SLH-DSA is stable).
+- [ ] Verifiers for both ML-DSA and SLH-DSA are in the contract.
 - [ ] Changing the required set needs signatures under the current set and never drops a post-quantum family.
 - [ ] Parameters hold a hash of the whole key set. Keys live in state. Invites carry short
       hashes.

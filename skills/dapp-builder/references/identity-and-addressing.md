@@ -46,7 +46,12 @@ no directory, no trusted lookup.
 
 The example uses `freenet_crypto::VerifyingKeySet`, the identity's tagged
 signing keys. With Ed25519 + ML-DSA-65 it is about 2 KB, which is exactly the
-case this pattern exists for.
+case this pattern exists for. Its `Serialize` and `Deserialize` impls are behind an
+optional feature that is off by default, and `InboxState` below does not compile without it:
+
+```toml
+freenet-crypto = { version = "0.1.1", features = ["serde"] }
+```
 
 ```rust
 /// Truncation length of the address, in bytes. See "Choosing N" below —
