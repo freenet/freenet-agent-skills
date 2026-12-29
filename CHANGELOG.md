@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.7 (2026-12-28)
+
+**dapp-builder: background runs can message other delegates.** `delegate-patterns.md` said a contract-notification, lifecycle or wake-up run could not message another delegate, and that a target's reply was filtered out. Both have worked since freenet-core 0.2.164 (freenet-core#6335, freenet-core#6340). It now gives the limits (16 attempts per node-started run, one reply per message, no self-messages, no delivery guarantee) and tells receiving delegates to authorize on the caller's key and not to assume a client is present.
+
 ## 1.46.6 (2026-12-28)
 
 **dapp-builder: check that a record belongs under its map key.** The set-merge example in `contract-patterns.md` now skips a record whose map key is not the key of the member it names. The new text covers maps with several signers and with one, the same check in `validate_state`, how to test both, and how to carry old state over. Rule 6 in `SKILL.md` points to it. If you copied the earlier example, add both checks; in a published contract that is a re-key.

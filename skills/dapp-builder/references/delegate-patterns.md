@@ -142,8 +142,9 @@ impl DelegateInterface for MyDelegate { /* ... */ }
 - **What such a run can do.** It gets the delegate's registered parameters and
   no origin. Contract GET/PUT/UPDATE/SUBSCRIBE, secrets and app messages to open
   tabs work; its contract operations and loop time are charged to one duty
-  budget shared by lifecycle and wake-up runs. It **cannot message another
-  delegate**: the inter-delegate hop is suppressed for every unprompted run.
+  budget shared by lifecycle and wake-up runs. It can also message other
+  delegates, within limits (see
+  [Inter-delegate messaging](#inter-delegate-messaging)).
 - **One build for old and new nodes.** A node that predates wake-ups skips the
   unknown `wakeups` field and still honours the rest of the manifest. Such a
   node asks for `Background` only when a lifecycle kind is listed, so list one
@@ -171,8 +172,6 @@ passes a local test and fails in production.
 
 ## What a Delegate Is Not Good For Yet
 
-- **Background work that needs another delegate.** See "Only a client-driven run
-  can message another delegate" below.
 - **Knowing what it is subscribed to.** There is no introspection API, so a
   delegate has nothing to reconcile against after a restart (freenet-core#5467).
 
@@ -342,11 +341,40 @@ match origin {
 
 **Security note:** Do not trust `MessageOrigin::Delegate` for sensitive operations unless you whitelist the caller's `DelegateKey`. Per the stdlib docs, an inter-delegate message *replaces* rather than composes with any inherited `WebApp` origin the calling delegate may itself hold — the receiver sees only `Delegate(caller_key)` for the duration of the call and does not gain contract access on behalf of any web app the caller was acting for. Authorize on the calling delegate's identity alone.
 
-**Only a client-driven run can message another delegate.** A
-`SendDelegateMessage` emitted from a run the node started on its own is
-dropped, with only an `info` log line. That covers contract-notification,
-lifecycle and wake-up runs. Delivery from a client-driven run is single-hop: the
-target's own `SendDelegateMessage`s are filtered out.
+**Any run can message another delegate, including one the node started itself**
+(contract notification, lifecycle, wake-up), from node v0.2.164. Older nodes drop
+messages sent from node-started runs, and drop every reply. So a chat delegate can
+ask a key-vault delegate to sign with no tab open.
+
+When sending:
+
+- **A node-started run gets 16 attempts** (`MAX_UNPROMPTED_HOPS_PER_RUN`), counted
+  over the whole run. A message that is then dropped still uses one.
+- **A delegate cannot message itself**, in any run.
+- **Delivery is not guaranteed, and the sender is not told.** A target that is
+  mid-round-trip (waiting on a user prompt, for example), is not registered on this
+  node, or returns an error yields no reply, only a node log line. Keep the pending
+  work in secrets and retry on a later run. A lost reply looks the same, so the
+  target may already have acted: make requests safe to repeat.
+- **The reply is a new `process()` call**: an `InboundDelegateMsg::DelegateMessage`
+  whose origin is `MessageOrigin::Delegate(target)`, even when a web app started the
+  run. A `SameWebApp` gate refuses it, so check it against the target's key. Its
+  `context` is cleared: put a request id in the payload. While handling the reply
+  you can make contract requests and send more messages as usual.
+
+When receiving:
+
+- **Authorize on the calling delegate's key, and do not assume a client is present.**
+  Any delegate on the node can run yours in the background, whether or not yours was
+  granted `Background`. Consider too whether input the caller took from elsewhere
+  could have steered the request. If an off-host client started the run, the origin
+  is `None`, for the message and for the reply: refuse it.
+- **You may reply once per message**, with a `SendDelegateMessage` addressed to the
+  caller, payload at most 64 KiB (`MAX_HOP_REPLY_BYTES`). Any other
+  `SendDelegateMessage` is dropped, so messages do not chain to a third delegate.
+- **Answer from what you already hold.** The node does not act on contract requests or
+  `RequestUserInput` emitted while handling a caller's message. If the caller's run
+  was node-started, app messages are dropped too.
 
 ## Check the Origin at the Boundary, Not Per Handler
 
