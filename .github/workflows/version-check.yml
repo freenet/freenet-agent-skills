@@ -10,15 +10,19 @@ on:
 jobs:
   check-version:
     runs-on: ubuntu-latest
+    env:
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 0  # also fetches the base branch, which the checks compare with
 
       - name: Check marketplace.json version was bumped
         run: |
-          BASE="${{ github.event.pull_request.base.sha }}"
-          HEAD="${{ github.event.pull_request.head.sha }}"
+          # The base branch as it is now. pull_request.base.sha can be older, and then a PR that
+          # merged the base branch would pass on the base branch's own bump.
+          BASE=$(git rev-parse --verify "refs/remotes/origin/$BASE_REF")
 
           # Claude Code identifies the plugin by plugins[].version and ignores metadata.version.
           OLD_VERSION=$(git show "$BASE":.claude-plugin/marketplace.json | jq -r '.plugins[0].version // empty')
@@ -44,8 +48,8 @@ jobs:
 
       - name: Check CHANGELOG.md was updated
         run: |
-          BASE="${{ github.event.pull_request.base.sha }}"
-          if git diff "$BASE"...HEAD --name-only | grep -q '^CHANGELOG.md$'; then
+          BASE=$(git rev-parse --verify "refs/remotes/origin/$BASE_REF")
+          if git diff "$BASE"..."$HEAD" --name-only | grep -q '^CHANGELOG.md$'; then
             echo "CHANGELOG.md updated ✓"
           else
             echo "::error::Plugin content changed but CHANGELOG.md was not updated. Add an entry for this version."
