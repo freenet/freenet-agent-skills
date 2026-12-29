@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.9 (2026-12-28)
+
+**dapp-builder: build a TypeScript `ContractKey` from two values.** `ui-patterns.md` passed one injected hash as both the instance id and the code hash, and said they are the same when a contract has no parameters. They never are: the instance id is `BLAKE3(code_hash || params)`. A UI that followed the recipe with the code hash addressed a contract nobody published. The recipe now writes the id from `fdev inspect <file> key` and the code hash from `fdev inspect <file> code` at build time, shows the Vite helper that reads and trims them, injects both, and says what to do for contracts with parameters.
+
 ## 1.46.8 (2026-12-28)
 
 **dapp-builder: a user's own node also limits delegate secrets.** `delegate-patterns.md` said a user's own node has no secret quota. From freenet-core 0.2.177 (freenet-core#6819) it refuses writes that would grow one delegate's secrets past 64 MiB by default. The guide now states the limit, the 4 KiB charge per file, how overwrite snapshots count, the 16 MiB limit on one value, and what still works once the limit is reached. The contract-state backup advice and rule 11 in `SKILL.md` mention it too.

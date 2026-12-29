@@ -342,17 +342,30 @@ For teams more comfortable with TypeScript, Vite provides fast iteration with HM
 
 ### Vite Configuration
 
-Inject contract hashes and delegate key bytes as compile-time constants through Vite `define`, computed during the build and written to small files. Declare them in `src/vite-env.d.ts` (`declare const __MODEL_CONTRACT__: string;`, `number[]` for the byte arrays).
+Inject contract instance ids, contract code hashes and delegate key bytes as compile-time constants through Vite `define`, computed during the build and written to small files. Declare them in `src/vite-env.d.ts` (`declare const __MODEL_CONTRACT_ID__: string;`, `declare const __MODEL_CODE_HASH__: string;`, `number[]` for the byte arrays).
 
 ```typescript
 // vite.config.ts (excerpt)
-define: {
-  __MODEL_CONTRACT__: JSON.stringify(readFileOrDefault("model_code_hash.txt", "DEV_MODE_NO_CONTRACT_HASH")),
-  __DELEGATE_KEY_BYTES__: readFileOrDefault("delegate_key_bytes.json", "[]"),
-  __DELEGATE_CODE_HASH_BYTES__: readFileOrDefault("delegate_code_hash_bytes.json", "[]"),
-},
-// CRITICAL: relative base path for sandboxed iframe serving
-base: "./",
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { defineConfig } from "vite";
+
+// trim(): a trailing newline would end up in the constant and break base58 decoding.
+function readFileOrDefault(name: string, fallback: string): string {
+  const path = resolve(__dirname, name);
+  return existsSync(path) ? readFileSync(path, "utf-8").trim() : fallback;
+}
+
+export default defineConfig({
+  define: {
+    __MODEL_CONTRACT_ID__: JSON.stringify(readFileOrDefault("model_contract_id.txt", "DEV_MODE_NO_CONTRACT_ID")),
+    __MODEL_CODE_HASH__: JSON.stringify(readFileOrDefault("model_code_hash.txt", "DEV_MODE_NO_CONTRACT_HASH")),
+    __DELEGATE_KEY_BYTES__: readFileOrDefault("delegate_key_bytes.json", "[]"),
+    __DELEGATE_CODE_HASH_BYTES__: readFileOrDefault("delegate_code_hash_bytes.json", "[]"),
+  },
+  // CRITICAL: relative base path for sandboxed iframe serving
+  base: "./",
+});
 ```
 
 **Why `base: "./"` is critical:** Freenet serves webapp files inside a sandboxed iframe at a path like `/v1/contract/web/{CONTRACT_ID}/`. Absolute paths (`/assets/...`) would resolve against the node root and 404. Relative paths (`./assets/...`) resolve correctly within the iframe.
@@ -373,18 +386,36 @@ const api = new FreenetWsApi(wsUrl, handler, "");
 
 `onOpen` is the point after which it is safe to send requests. `onClose` is a plain close: the SDK does NOT reconnect, so the app decides the reconnect strategy. A delta in `onContractUpdateNotification` arrives as `notification.update` with `updateDataType === UpdateDataType.DeltaUpdate`, and its bytes are in `updateData.delta`.
 
-### Building ContractKey from Hash
+### Building a ContractKey
 
-The contract hash (base58 string) from `fdev inspect` needs to be converted to a `ContractKey`:
+A `ContractKey` has two different parts: the instance id, `BLAKE3(code_hash || params)`, and the code hash, `BLAKE3(wasm)`. They are never the same value, even when the contract takes no parameters. Write both files at build time from the same packaged contract (the `fdev build` output in `build/freenet/`):
+
+```bash
+set -euo pipefail
+id=$(fdev inspect "$PACKAGED_CONTRACT" key | sed -n 's/^code key: //p')
+hash=$(fdev inspect "$PACKAGED_CONTRACT" code | sed -n 's/^code hash: //p')
+: "${id:?no key in fdev output}" "${hash:?no code hash in fdev output}"
+printf '%s' "$id" > model_contract_id.txt
+printf '%s' "$hash" > model_code_hash.txt
+```
+
+Then decode both base58 strings in the UI (add `bs58` to your dependencies):
 
 ```typescript
-const contractHash = __MODEL_CONTRACT__; // injected by Vite
-const keyFromId = ContractKey.fromInstanceId(contractHash);
-const instanceBytes = keyFromId.bytes();
-// ContractKey needs both instance bytes and code hash bytes.
-// When no parameters are used, they're the same.
-const contractKey = new ContractKey(instanceBytes, instanceBytes);
+import bs58 from "bs58";
+import { ContractKey } from "@freenetorg/freenet-stdlib";
+
+// Both constants are injected by Vite.
+const instanceBytes = ContractKey.fromInstanceId(__MODEL_CONTRACT_ID__).bytes();
+const codeHashBytes = bs58.decode(__MODEL_CODE_HASH__);
+const contractKey = new ContractKey(instanceBytes, codeHashBytes);
 ```
+
+Without the two files (a dev build before the contract is built) Vite injects the `DEV_MODE_...` placeholders, which are not base58 and make this code throw, so check for them first if the UI must run without a contract.
+
+Passing the code hash as the instance id makes GET, SUBSCRIBE and UPDATE address a contract nobody published. A missing code hash fails every UPDATE, and nodes older than freenet-core 0.2.132 also refuse an UPDATE whose code hash is wrong.
+
+`fdev inspect ... key` assumes empty parameters. If the parameters are fixed at build time, get the id from `fdev get-contract-id --code ... --parameters ...` instead. If they are known only at run time, inject just the code hash and derive the id in the UI, as `deriveShardContractKey` in freenet/raven's `web/src/shard-key.ts` does.
 
 ### Contract Operations
 
