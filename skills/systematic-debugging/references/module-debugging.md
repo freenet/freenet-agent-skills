@@ -26,7 +26,14 @@ Set `aggregate_events = "always"` to see events on success too. Failure reports 
 
 ## Module: transport/
 
-**What it does:** UDP communication with encryption (X25519 + AES-128-GCM), congestion control (FixedRate by default; LEDBAT++ and BBR available), NAT traversal, streaming.
+**What it does:** encrypted peer connections over UDP, NAT traversal, streaming. Two paths share the node's UDP port, so first find out which one carried the traffic:
+
+- **UDP session**: X25519 + AES-128-GCM; congestion control is FixedRate by default, with LEDBAT++ and BBR selectable through `congestion-control`.
+- **QUIC path** (`transport-quic`, default `prefer`): key exchange is X25519MLKEM768 first; congestion control is Cubic behind LossGate or FloorGate, not the `congestion-control` setting. It comes in two forms:
+  - **Native**: a QUIC connection with no UDP session under it, the normal result when two ready `prefer` peers connect, and tried first when joining a gateway marked `native`. If the setup fails, the node dials UDP instead. Once established it has no UDP fallback: a send it cannot carry is dropped, and a dead path closes the connection.
+  - **Upgrade** of an established UDP session: it carries data only when both peers offered to, and traffic falls back to the UDP session when the path fails.
+
+The table covers the UDP session. For QUIC, read the QUIC sections of `.claude/rules/transport.md`.
 
 | Pattern | How to Detect |
 |---------|---------------|
@@ -58,12 +65,12 @@ Each operation (CONNECT, GET, PUT, UPDATE, SUBSCRIBE) runs as one spawned driver
 
 ## Module: ring/
 
-**What it does:** DHT topology, peer location assignment, distance calculations, routing decisions, connection management (25 min / 200 max bounds).
+**What it does:** DHT topology, peer location assignment, distance calculations, routing decisions, connection management (default bounds: 25 min; 64 max for regular peers, 200 max for gateways).
 
 | Pattern | How to Detect |
 |---------|---------------|
 | Location hash drift | Contract locations outside [0.0, 1.0] range |
-| Connection bound violations | More than 200 or fewer than 25 connections |
+| Connection bound violations | Fewer than 25 connections, or more than the node's own max: 64 by default on a regular peer, 200 on a gateway, lower on low-memory hosts (under about 2 GiB for a peer, 5 GiB for a gateway) while QUIC may carry data |
 | Routing loops | Same peer visited twice; check visited-peer filter |
 | Distance calculation error | Non-symmetric distance, incorrect wrap-around at ring boundary |
 | Self-connection | Node connecting to itself; must be rejected |
@@ -88,7 +95,7 @@ Use `PeerKeyLocation` as the identifier, never a raw `SocketAddr`, and handle mi
 | Circular dependency | Contract A depends on B depends on A |
 | Invalid state stored | Storing state that fails the contract's own validation |
 
-Test helpers: `ensure_contract_compiled(name)` and the state builders `create_minimal_state()`, `create_large_todo_list()` (~1MB, streaming threshold), `create_oversized_todo_list()` (>10MB, rejection) and `create_max_tasks_todo_list()` in `test_utils`.
+Test helpers: `ensure_contract_compiled(name)` and the state builders `create_minimal_state()`, `create_large_todo_list()` (~1MB, streaming threshold), `create_oversized_todo_list()` (>10MB, rejection) and `create_max_tasks_todo_list(max_tasks)` in `test_utils`.
 
 ---
 

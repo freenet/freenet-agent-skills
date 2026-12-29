@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.2 (2026-12-28)
+
+**Plugin version, and stale or broken commands in six skills.**
+- The plugin version moves from `metadata.version`, which Claude Code ignores, to `plugins[0].version`. Installs were identified by git commit; they now show this version, and update only when it is bumped. The CI check reads the new field, fails if it is missing or not higher than before, and also runs when `.claude-plugin/` changes.
+- `local-dev`: hourly log files are named in UTC, so the `tail -f` command uses `date -u`.
+- `pr-review`: cleanup leaves the review worktree before removing it, so the shell is not left in a deleted directory.
+- `pr-creation`: `rule-review/warnings` is advisory; the required check is the `Claude Rule Review` job. The retired `outcome()`/`Irrelevant` example is gone.
+- `systematic-debugging`: the default connection maximum is 64 for regular peers (200 is for gateways only), `create_max_tasks_todo_list` takes `max_tasks`, and the transport notes cover native and upgraded QUIC paths.
+- `linux-test`, `release`: remove the misspelled `user_invocable` key. Claude Code ignored it, and user-invocable is the default.
+
 ## 1.46.1 (2026-12-27)
 
 **dapp-builder: correct what the migration guide says about River.** `delegate-migration.md` and `upgrade-and-migration.md` said River seals its delegate migration. River removed the seal over the whole migration (freenet/river#768) and asks the completeness journal on every load; it still marks each resolved predecessor durably, and both files now say so. `build-system.md` said River is on stdlib 0.8.5; it has moved to the 0.12 line.

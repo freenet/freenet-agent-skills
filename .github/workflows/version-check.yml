@@ -5,6 +5,7 @@ on:
     paths:
       - 'skills/**'
       - 'agents/**'
+      - '.claude-plugin/**'
 
 jobs:
   check-version:
@@ -19,12 +20,23 @@ jobs:
           BASE="${{ github.event.pull_request.base.sha }}"
           HEAD="${{ github.event.pull_request.head.sha }}"
 
-          OLD_VERSION=$(git show "$BASE":.claude-plugin/marketplace.json | jq -r '.metadata.version')
-          NEW_VERSION=$(git show "$HEAD":.claude-plugin/marketplace.json | jq -r '.metadata.version')
+          # Claude Code identifies the plugin by plugins[].version and ignores metadata.version.
+          OLD_VERSION=$(git show "$BASE":.claude-plugin/marketplace.json | jq -r '.plugins[0].version // empty')
+          NEW_VERSION=$(git show "$HEAD":.claude-plugin/marketplace.json | jq -r '.plugins[0].version // empty')
+
+          if [ -z "$NEW_VERSION" ]; then
+            echo "::error::.claude-plugin/marketplace.json has no plugins[0].version. Set it there, not in metadata.version, which Claude Code ignores."
+            exit 1
+          fi
 
           if [ "$OLD_VERSION" = "$NEW_VERSION" ]; then
-            echo "::error::Plugin content changed but .claude-plugin/marketplace.json version was not bumped (still $OLD_VERSION)."
-            echo "Bump the version in .claude-plugin/marketplace.json and add a CHANGELOG.md entry."
+            echo "::error::Plugin content changed but .claude-plugin/marketplace.json plugins[0].version was not bumped (still $OLD_VERSION)."
+            echo "Bump plugins[0].version in .claude-plugin/marketplace.json and add a CHANGELOG.md entry."
+            exit 1
+          fi
+
+          if [ "$(printf '%s\n' "$OLD_VERSION" "$NEW_VERSION" | sort -V | tail -n 1)" != "$NEW_VERSION" ]; then
+            echo "::error::.claude-plugin/marketplace.json plugins[0].version went down ($OLD_VERSION to $NEW_VERSION). Pick one above $OLD_VERSION."
             exit 1
           fi
 

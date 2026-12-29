@@ -107,7 +107,7 @@ Reply on each inline comment with the fix commit or your reasoning. Re-run `/fre
 
 ### Addressing Claude Rule Review findings
 
-The `Claude PR Rule Review` workflow checks the PR against `.claude/rules/` and posts a sticky comment. Findings at WARNING level set the `rule-review/warnings` status to failure, which blocks merge. Fix them (extract magic numbers to named constants, derive errors with `thiserror`, update stale doc comments, add tests for new paths). Only a maintainer can override with the `review-override` label. Critical patterns (banned APIs such as `Instant::now()`) are enforced separately by the Rule Lint CI job.
+The `Claude PR Rule Review` workflow checks the PR against `.claude/rules/` and posts a sticky comment. Findings at WARNING level turn the `rule-review/warnings` status red. That status is advisory: the required check is the `Claude Rule Review` job, which stays green, so GitHub will not stop you merging with warnings open. Fix them anyway (extract magic numbers to named constants, derive errors with `thiserror`, update stale doc comments, add tests for new paths). Only a maintainer can clear the status without a fix, with the `review-override` label. The status also turns red when the review did not run; the comment says which. Critical patterns (banned APIs such as `Instant::now()`) are enforced separately by the Rule Lint CI job.
 
 ## PR Scope
 
@@ -119,7 +119,7 @@ The `Claude PR Rule Review` workflow checks the PR against `.claude/rules/` and 
 
 ### Wiring Completeness
 
-When a PR adds or modifies enum dispatch (operation types, outcome handling, event routing), the test must exhaustively verify all variants produce the expected result. Common gaps: `outcome()` returning `Irrelevant` for some operation types, match arms with `_ => {}` catch-alls that silently discard new variants, commented-out enum arms.
+When a PR adds or modifies enum dispatch (operation types, outcome handling, event routing), the test must exhaustively verify all variants produce the expected result. Common gaps: match arms with `_ => {}` catch-alls that silently discard new variants (`code-style.md` bans `_ =>` where a match classifies outcomes for metrics or telemetry), commented-out enum arms.
 
 ### Resource Invariant Assertions
 

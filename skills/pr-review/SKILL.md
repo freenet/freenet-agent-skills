@@ -40,10 +40,12 @@ BASE="$(gh pr view "$PR" --json baseRefName -q .baseRefName)"   # the PR's base 
 
 git fetch origin "$BASE"                 # fresh base branch for the diff
 git fetch origin "pull/$PR/head"         # PR head — FETCH_HEAD now points here
+REPO_ROOT="$(git rev-parse --show-toplevel)"                    # cleanup returns here
 REVIEW_DIR="${TMPDIR:-/tmp}/pr-review-$PR"
 git worktree remove --force "$REVIEW_DIR" 2>/dev/null || true   # prune a stale prior worktree
 git worktree add --detach "$REVIEW_DIR" FETCH_HEAD              # PR code, isolated
 cd "$REVIEW_DIR"                                                # run the review from here
+echo "REPO_ROOT=$REPO_ROOT REVIEW_DIR=$REVIEW_DIR"               # note both for cleanup
 ```
 
 Gather context (from the worktree):
@@ -65,8 +67,14 @@ they are easy to miss.
 **Large diffs:** if the diff exceeds ~2000 changed lines or ~40 files, instruct each
 subagent to review by file batches rather than loading the whole diff into context.
 
-**Cleanup (mandatory — do this even if the review aborts partway):** remove the
-worktree with `git worktree remove --force "$REVIEW_DIR"`.
+**Cleanup (mandatory — do this even if the review aborts partway):** leave the worktree,
+then remove it. Removing it while the shell is still inside leaves the shell in a deleted
+directory, where later commands fail. If your shell does not keep variables between calls,
+set both again from the values Step 1 printed.
+
+```bash
+cd "${REPO_ROOT:?}" && git worktree remove --force "${REVIEW_DIR:?}"
+```
 
 Do NOT run a code-simplifier or any other mutating step here — this skill reviews the
 PR as submitted; editing the checked-out code would make reviewers judge something

@@ -42,7 +42,7 @@ The dashboard at `http://localhost:7509/` shows connection status, peers, hosted
 | macOS | `~/Library/Application Support/The-Freenet-Project-Inc.Freenet/` | same as data |
 | Linux | `~/.local/share/freenet/` | `~/.config/freenet/` |
 
-The data directory holds `contracts/`, `delegates/`, `secrets/` and `db/`. Logs are written to `--log-dir` as `freenet.YYYY-MM-DD-HH.log` (WARN and above also go to `freenet.error.*.log`).
+The data directory holds `contracts/`, `delegates/`, `secrets/` and `db/`. Logs are written to `--log-dir` as `freenet.YYYY-MM-DD-HH.log`, hour in UTC (WARN and above also go to `freenet.error.*.log`).
 
 ## Running Local Nodes
 
