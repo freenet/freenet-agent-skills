@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.11 (2026-12-28)
+
+**pr-review: setup works from a leftover review worktree.** Step 1 now moves to the main checkout before it fetches and removes an old review worktree. Run from inside that worktree, it used to delete its own directory and fail with "Unable to read current working directory". Cleanup now returns to the main checkout. The PR commit comes from GitHub by SHA instead of `FETCH_HEAD`, which concurrent reviews in one checkout overwrite. The CI version check compares with the current tip of the base branch, so a bump that a PR merged in from the base branch no longer counts as its own.
+
 ## 1.46.10 (2026-12-28)
 
 **dapp-builder: fix examples that did not compile, and update stale claims.**

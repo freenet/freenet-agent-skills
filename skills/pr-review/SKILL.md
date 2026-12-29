@@ -36,14 +36,20 @@ uncommitted changes onto the PR branch, contaminating the review.
 
 ```bash
 PR=<PR-NUMBER>          # the $1 skill argument
+
+# Start in the main checkout: the shell may still be inside a leftover review worktree,
+# which is deleted below. Cleanup returns here.
+REPO_ROOT="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+cd "${REPO_ROOT:?}"
+
 BASE="$(gh pr view "$PR" --json baseRefName -q .baseRefName)"   # the PR's base branch
+PR_HEAD="$(gh pr view "$PR" --json headRefOid -q .headRefOid)"   # not FETCH_HEAD: concurrent reviews share it
 
 git fetch origin "$BASE"                 # fresh base branch for the diff
-git fetch origin "pull/$PR/head"         # PR head — FETCH_HEAD now points here
-REPO_ROOT="$(git rev-parse --show-toplevel)"                    # cleanup returns here
+git fetch origin "pull/$PR/head"         # the PR's commits
 REVIEW_DIR="${TMPDIR:-/tmp}/pr-review-$PR"
 git worktree remove --force "$REVIEW_DIR" 2>/dev/null || true   # prune a stale prior worktree
-git worktree add --detach "$REVIEW_DIR" FETCH_HEAD              # PR code, isolated
+git worktree add --detach "$REVIEW_DIR" "$PR_HEAD"              # PR code, isolated
 cd "$REVIEW_DIR"                                                # run the review from here
 echo "REPO_ROOT=$REPO_ROOT REVIEW_DIR=$REVIEW_DIR"               # note both for cleanup
 ```
@@ -74,7 +80,8 @@ subagent to review by file batches rather than loading the whole diff into conte
 **Cleanup (mandatory — do this even if the review aborts partway):** leave the worktree,
 then remove it. Removing it while the shell is still inside leaves the shell in a deleted
 directory, where later commands fail. If your shell does not keep variables between calls,
-set both again from the values Step 1 printed.
+set both again from the values Step 1 printed. This ends in the main checkout: if you started
+in another worktree, go back to it before you edit anything.
 
 ```bash
 cd "${REPO_ROOT:?}" && git worktree remove --force "${REVIEW_DIR:?}"
