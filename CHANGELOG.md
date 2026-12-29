@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.13 (2026-12-29)
+
+**release: repair missing binaries by re-running cross-compile only on a draft.** The advice did not say what a second run does to a published release. It now says to check first, and for a published release points to "A published release is missing assets" in freenet-core `scripts/RELEASE_RECOVERY.md`. On a published release a second run replaces nothing and normally fails; for v1.0.0 and older it overwrites the published assets.
+
 ## 1.46.12 (2026-12-29)
 
 **pr-creation, systematic-debugging: run the tests for what changed, not the full suite before every push.** CI runs the full suites on every PR, but agents followed the old `cargo test` line again after each review fix. In five days, repeat runs within a single task used 23 CPU hours on one machine. For freenet-core changes to Rust code in `crates/core`, one plain `cargo test -p freenet --lib` per branch stays, because CI's nextest cannot show tests interfering with each other.
