@@ -104,7 +104,7 @@ When a test fails because of a conclusively traced upstream bug (for example a f
 ### Phase 4: Fix and Verify
 
 1. Fix the root cause, not the symptom.
-2. Re-run the failing test with the same seed, then `cargo test -p freenet`.
+2. Re-run the failing test with the same seed, then the other tests for the code you changed. CI runs the full suites; "Run Local Checks" in the `pr-creation` skill says when a full local run is still needed.
 3. Check that the fix handles similar scenarios, and that new code uses `TimeSource` and `GlobalRng`.
 
 ### Phase 5: Test Coverage Analysis
