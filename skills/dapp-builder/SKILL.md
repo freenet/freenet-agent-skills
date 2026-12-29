@@ -55,8 +55,8 @@ not present it as an official Freenet client without the Freenet Project's appro
 5. `get_state_delta` to an up-to-date peer returns an empty delta, never anything near state
    size, and a summary must be far smaller than the state. Test convergence through
    `summarize` / `delta` / `apply`. Core already enforces cost-pressure eviction on zero-demand
-   heavy contracts (no subscribers and no recent genuine reads/writes, freenet-core#4861) and is
-   rolling out per-contract outbound bandwidth budgets regardless of subscriber count
+   heavy contracts (no subscribers and no recent genuine reads/writes, freenet-core#4861) and,
+   since v0.2.171, per-contract outbound bandwidth budgets regardless of subscriber count
    (freenet-core#5057), which pace and coalesce updates when exceeded (slow propagation, not a
    core bug). Never store frequently updated live data inside a web container contract
    (`contract-patterns.md` → "Outbound Bandwidth Budgets and Throttling").

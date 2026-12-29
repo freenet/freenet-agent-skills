@@ -433,19 +433,19 @@ Requests over 512 KB are chunked and responses reassembled by the SDK; there is 
 
 ### Delegate Communication (TypeScript)
 
-The public API has no delegate-message builder. Sending one means building the FlatBuffers chain from the internal `-T` table types, which are not in the main export, so import them dynamically (Vite aliases resolve them to the stdlib source):
+The public API has no delegate-message builder. Sending one means building the FlatBuffers chain from the internal `-T` table types, which the package exports from its `/common` and `/client-request` subpaths rather than from the main entry:
 
 ```typescript
 const { ApplicationMessageT } = await import("@freenetorg/freenet-stdlib/common");
 const { ClientRequestT, ClientRequestType, ApplicationMessagesT, DelegateKeyT,
-        DelegateRequestType, InboundDelegateMsgT, InboundDelegateMsgType } =
+        DelegateRequestT, DelegateRequestType, InboundDelegateMsgT, InboundDelegateMsgType } =
   await import("@freenetorg/freenet-stdlib/client-request");
 
 const appMsg = new ApplicationMessageT(payload, [], false);
 const inbound = new InboundDelegateMsgT(InboundDelegateMsgType.common_ApplicationMessage, appMsg);
 // DelegateKey has TWO fields: key bytes AND code_hash bytes
 const delegateKey = new DelegateKeyT(delegateKeyBytes, delegateCodeHash);
-const delegateReq = new DelegateRequest(DelegateRequestType.ApplicationMessages,
+const delegateReq = new DelegateRequestT(DelegateRequestType.ApplicationMessages,
   new ApplicationMessagesT(delegateKey, [], [inbound]));
 // sendRequest is a private method, so reach it with a cast
 (api as any).sendRequest(new ClientRequestT(ClientRequestType.DelegateRequest, delegateReq));

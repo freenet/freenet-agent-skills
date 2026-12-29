@@ -369,19 +369,21 @@ uninitialized and then `assume_init()`s it, so a host-side test that calls
 ### `validate_state` Can Read Other Contracts
 
 ```rust
+// In `impl ContractInterface for Contract`. The trait's functions take no `self`;
+// the two helpers are your own associated functions on `Contract`.
 fn validate_state(
     parameters: Parameters<'static>,
     state: State<'static>,
     related: RelatedContracts<'static>,
 ) -> Result<ValidateResult, ContractError> {
     // First pass: if the room's contract isn't in `related`, request it:
-    if let Some(missing_id) = self.find_missing_related(&state, &related) {
+    if let Some(missing_id) = Self::find_missing_related(&state, &related) {
         return Ok(ValidateResult::RequestRelated(vec![missing_id]));
     }
     // Second pass: related is populated. Only for a fact that stays true once
     // true. Live membership is not: use the `update_state` route or a signed
     // attestation (see "Never Gate an Item's Validity on a Value That Can Decrease").
-    self.check_membership(&state, &related)
+    Self::check_membership(&state, &related)
 }
 ```
 
