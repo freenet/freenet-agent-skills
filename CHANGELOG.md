@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.14 (2026-12-30)
+
+**release: the River test message in the soak has a time limit.** The check asked only whether the message arrived, so it could pass while the room was minutes behind, as it was for almost four days after 1.0.0. The test message must now reach the soak peer within 60 seconds, and the median delay of the room's messages during the soak must be 10 seconds or less. Exceeding either fails the soak. The skill has the commands that time them.
+
 ## 1.46.13 (2026-12-29)
 
 **release: repair missing binaries by re-running cross-compile only on a draft.** The advice did not say what a second run does to a published release. It now says to check first, and for a published release points to "A published release is missing assets" in freenet-core `scripts/RELEASE_RECOVERY.md`. On a published release a second run replaces nothing and normally fails; for v1.0.0 and older it overwrites the published assets.
