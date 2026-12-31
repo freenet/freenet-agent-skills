@@ -22,7 +22,7 @@ When reviewing freenet-core, read the `.claude/rules/` sections for the code the
 
 ### Cryptography
 
-Flag any new use of Ed25519, X25519, ECDSA or RSA without a post-quantum partner that the verifier requires, and any use of DSA or pairings (BLS, BBS, Groth16, KZG). Also flag a hybrid where either half is enough, or where the signer chooses the algorithm. Flag a signed record that leaves out the `key_set_id` of a hybrid signer. Code that only reads an existing format is not a new use, and neither is a fixed format the PR does not control, such as a web container. A new contract that gives old Ed25519-only records full authority is one. The reasons and rules are in `skills/dapp-builder/references/cryptography.md` in the `freenet/freenet-agent-skills` repo.
+Flag any new use of Ed25519, X25519, ECDSA or RSA without a post-quantum partner that the verifier requires, and any use of DSA or pairings (BLS, BBS, Groth16, KZG). Also flag a hybrid where either half is enough, or where the signer chooses the algorithm. Where a stranger or contract state supplies the hybrid key set, flag a signed record that leaves out its `key_set_id`. Code that only reads an existing format is not a new use, and neither is a fixed format the PR does not control, such as a web container. A new contract that gives old Ed25519-only records full authority is one. The reasons and rules are in `skills/dapp-builder/references/cryptography.md` in the `freenet/freenet-agent-skills` repo.
 
 ## Review Process
 

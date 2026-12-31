@@ -209,9 +209,10 @@ Until it ships:
   directories, other apps. Do not put it in contract parameters.
 - **Plan for your delegate to accept a second web app id.** Delegates usually separate secrets by the
   calling web app's contract id (`delegate-patterns.md`), so a UI at a new address sees an empty
-  store until the delegate also accepts the new id. Allow that exact id once it is known, never any
-  caller, and drop the old id once users have moved, because a forged UI at the old address could
-  still use it. Each of these changes re-keys the delegate, so carry its secrets forward
+  store until the delegate also accepts the new id and gives it the secrets stored under the old one.
+  Allow that exact id once it is known, never any caller. Ship that delegate, and let it copy the
+  secrets, while users still open the old address. Drop the old id once they have moved, because a
+  forged UI at the old address could still use it. Each of these changes re-keys the delegate, so carry its secrets forward
   (`delegate-migration.md`).
 
 ## Rehearse before your first production publish

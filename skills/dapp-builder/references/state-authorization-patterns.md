@@ -42,7 +42,8 @@ pub struct Inbox {
 
 pub struct AuthorizedRecipientState {
     pub state: RecipientState,
-    /// Recipient's signatures over canonical bytes of `state`.
+    /// Recipient's signatures over an instance anchor, the recipient's
+    /// `key_set_id` and canonical bytes of `state`.
     pub signatures: SignatureSet,
 }
 
@@ -189,9 +190,9 @@ The anchor must name this instance across re-keys, and the verifier takes it fro
 
 ```rust
 pub fn build_signed_payload_bytes(
-    sender: MemberId,
+    sender: &[u8; 32],            // `key_set_id` of the sender's keys
     recipient_id: &[u8; 32],      // <-- anchor: `key_set_id` from parameters, binds to this inbox
-    room_owner: MemberId,         // <-- binds to membership claim
+    room_owner: &[u8; 32],        // <-- binds to membership claim
     timestamp: u64,
     ciphertext: &[u8],
 ) -> Vec<u8> {
@@ -261,9 +262,9 @@ Use a fixed manual byte layout for the bytes that signatures cover:
 pub fn build_signed_payload_bytes(...) -> Vec<u8> {
     let ct_len: u32 = ciphertext.len().try_into().expect("ct < 4 GiB");
     let mut out = Vec::with_capacity(...);
-    out.extend_from_slice(&sender.to_le_bytes());        // fixed-length
+    out.extend_from_slice(sender);                        // 32 bytes
     out.extend_from_slice(recipient_id);                  // 32 bytes
-    out.extend_from_slice(&room_owner.to_le_bytes());     // fixed-length
+    out.extend_from_slice(room_owner);                    // 32 bytes
     out.extend_from_slice(&timestamp.to_le_bytes());      // 8 bytes
     out.extend_from_slice(&ct_len.to_le_bytes());         // 4 bytes
     out.extend_from_slice(ciphertext);                    // variable, length-prefixed

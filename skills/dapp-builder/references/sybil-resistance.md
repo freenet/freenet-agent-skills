@@ -52,9 +52,10 @@ the payment or the payer.
 
 **The limit: ghost keys rest on Ed25519 and RSA.** The master key and the user's key are Ed25519,
 and the blind signature between them is RSA-2048. Someone who broke either could mint ghost keys
-without donating, and someone who broke Ed25519 could also sign with another person's. `cryptography.md` explains why that is a present
-concern. No post-quantum blind signature has been standardized as of December 2026, so the RSA step
-cannot be replaced yet (freenet/ghostkeys#68 tracks a new certificate format). Until then:
+without donating, and someone who broke Ed25519 could also sign with another person's.
+`cryptography.md` explains why that is a present concern. No post-quantum blind signature has been
+standardized as of December 2026, so the RSA step cannot be replaced yet (freenet/ghostkeys#68
+tracks a new certificate format). Until then:
 
 - **Use a ghost key as an entry cost**, against spam and floods. Do not make it the only protection
   for something valuable, such as money, moderator powers or access to private data. Require your

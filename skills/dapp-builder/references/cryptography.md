@@ -103,7 +103,8 @@ where one algorithm can be swapped out. The rules below follow that advice.
    - A signature binds one key, not the set. Put the signer's `key_set_id` in the bytes of every
      signed record, and refuse key sets with algorithms you did not ask for. Otherwise anyone can
      add a key to someone's public set and get a new identity under which the existing signatures
-     still verify (`contract-patterns.md` → "Cryptographic Verification").
+     still verify (`contract-patterns.md` → "Cryptographic Verification"). Rule 3 is about
+     decoding: code may carry an entry it does not know, but must not accept it as part of an identity.
 7. **Use 256-bit symmetric crypto:** AES-256-GCM or (X)ChaCha20-Poly1305. Derive keys with
    HKDF-SHA256 or BLAKE3 `derive_key`, with a context string naming the app, the purpose and
    the version.
@@ -146,8 +147,9 @@ keys with it, because an id alone verifies nothing. Such a record is worth most 
 Ed25519 can be forged, a forged one looks exactly the same.
 
 - A contract cannot tell which of two "moved" records came first. If two valid ones name different
-  successors, it should keep two of them, chosen by a deterministic rule, so that the conflict stays
-  visible. A tie-break that keeps only one lets a forger grind a winner.
+  successors, it should keep one record for each of two different successors, chosen by a
+  deterministic rule, so that the conflict stays visible. If it keeps only one record, or two for the
+  same successor, a forger can grind signatures until the real one is pushed out.
 - Clients should remember the first successor they saw, and stop and warn on a conflict instead of
   following either.
 - For the most valuable keys, also announce the successor somewhere that does not depend on

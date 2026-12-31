@@ -302,8 +302,9 @@ fn merge(a: &Self, b: &Self) -> Self {
 ```rust
 use freenet_crypto::{key_set_id, SignatureSet, VerifyingKeySet, HYBRID_DEFAULT};
 
-// One domain per use. `HYBRID_DEFAULT` is Ed25519 and ML-DSA-65, both required. It is fixed
-// in the code here; to change it without a re-key, take it from owner-signed configuration.
+// One domain per use. `HYBRID_DEFAULT` is Ed25519 and ML-DSA-65, both required. A member's
+// id covers all their keys, so changing this set gives every member a new id: they must
+// enrol again, and old records need a transition rule.
 const MEMBER_KEYS: &[u8] = b"myapp:member-keys";
 const MEMBER: &[u8] = b"myapp:member";
 const MESSAGE: &[u8] = b"myapp:message";
