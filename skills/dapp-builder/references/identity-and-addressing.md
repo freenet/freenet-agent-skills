@@ -185,16 +185,16 @@ and it is signed under a domain of its own, over the address, the version and th
 keys from the initial set and by the new keys. The contract:
 
 - keeps checking the initial keys against the parameter;
-- checks that the new key set has exactly the required algorithms, so that a successor cannot drop
-  the post-quantum key;
+- checks that the new key set has exactly the algorithms in `HYBRID_DEFAULT`, so that a successor
+  cannot drop the post-quantum key (a reserve key stays in the initial set only);
 - keeps one successor: the highest version, then the smaller hash of the new key set, then the
   smaller hash of the whole record, signatures included. The last step matters because one key set
   can come with different valid signatures.
 
 Two "moved" records are both kept (`cryptography.md`) because anyone who breaks Ed25519 can forge
 one. Naming a successor should need keys that still hold, so here a conflict comes from the owner's
-own devices, or from a thief, whom no rule in the contract can stop. A client should still warn if the keys it
-remembers were replaced by a successor with the same version.
+own devices, or from a thief, whom no rule in the contract can stop. A client should still tell the
+user when the keys it remembers have changed.
 
 **Decide before the first release which keys may sign it.** They must be in the initial key set,
 because adding one later changes the address. For an identity meant to last, add a reserve key from a
@@ -214,9 +214,10 @@ higher version than yours.
 
 **Cancelling what the old keys signed can break merging.** If the old keys may be broken, you
 will want a successor to cancel the records they signed, because a contract cannot tell an old record
-from one forged later. The owner signs the ones worth keeping again, encryption keys included. But
-then the merged result can depend on how merges were grouped, and nodes end up with different
-states. Randomized models showed two causes, each with its remedy:
+from one forged later. The owner signs the ones worth keeping again, encryption keys included,
+and publishes them in the same update as the successor. But then the merged result can depend on how
+merges were grouped, and nodes end up with different states. Randomized models showed three causes,
+each with its remedy:
 
 - **A cap shared by the owner's records and other people's.** An old owner record takes a slot and
   pushes out someone else's. If the successor arrives before that, the other record stays. If it
@@ -225,11 +226,16 @@ states. Randomized models showed two causes, each with its remedy:
   version signed by the old keys wins, is then cancelled, and the newer one is already gone.
   *Compare first by the order that picks the successor: version, then hash of the key set. The
   version alone is not enough when two successors share it.*
+- **A key set that a later successor names again.** Nodes then disagree about whether a record signed
+  under its first use was cancelled. *Sign the successor's version into every owner record, next to
+  the signer's `key_set_id`, and keep a record only if both match the current successor. Before any
+  successor the version is 0.*
 
-With both remedies the models found no differences. They are small and do not include your other
+With all three remedies the models found no differences. They are small and do not include your other
 rules, so this is a starting point and not a proof. Test your real merge for
 `merge(merge(a, b), c) == merge(a, merge(b, c))` on random states that include full lists and
-successors, some with the same version. Testing only that `merge(a, b) == merge(b, a)` misses both causes.
+successors, some with the same version and some that name an earlier key set again. Testing only that
+`merge(a, b) == merge(b, a)` misses all three causes.
 
 ## Identity must not be a contract key
 

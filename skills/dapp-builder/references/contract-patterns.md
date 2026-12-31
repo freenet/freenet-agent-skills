@@ -402,11 +402,12 @@ fn payload_v1(id: u64, title: &str, content: &str) -> Vec<u8> {
     buf
 }
 
-// V2 adds `order`. It also binds `owner_id` and `room_id` from the parameters. Together they
-// name this instance across re-keys, and `owner_id` is also the signer's id here.
+// V2 adds `order`. It also binds `room_id` and `owner_id` from the parameters. Together they
+// name this instance across re-keys. `owner_id` is also the signer's id, as long as the owner's
+// keys are never replaced (`identity-and-addressing.md`, "Replacing keys later").
 fn payload_v2(params: &RoomParameters, id: u64, title: &str, content: &str, order: u32) -> Vec<u8> {
-    let mut buf = params.owner_id.to_vec();
-    buf.extend_from_slice(&params.room_id);
+    let mut buf = params.room_id.to_vec();
+    buf.extend_from_slice(&params.owner_id);
     buf.extend_from_slice(&id.to_le_bytes());
     push_field(&mut buf, title.as_bytes());
     push_field(&mut buf, content.as_bytes());
