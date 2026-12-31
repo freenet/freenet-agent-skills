@@ -20,6 +20,10 @@ Correctness first: trace the code with concrete inputs and check that it gives t
 
 When reviewing freenet-core, read the `.claude/rules/` sections for the code the PR touches (`code-style.md`, `ring.md`, `transport.md`, `channel-safety.md`, `deployment.md`, `bug-prevention-patterns.md`). The recurring classes are: a `biased;` select arm that starves the others; a spawned task whose JoinHandle is dropped, or `try_send()` on a critical path; connection removal that leaves related maps populated; retry loops without jitter or not interruptible; and deployment settings (exit codes, auto-update gating, unused dependencies). Ask of each: if it fails, does anyone notice; if it is never cleaned up, what breaks.
 
+### Cryptography
+
+Flag any new use of Ed25519, X25519, ECDSA or RSA without a post-quantum partner that the verifier requires, and any use of DSA or pairings (BLS, BBS, Groth16, KZG). Also flag a hybrid where either half is enough, or where the signer chooses the algorithm. Code that only reads or verifies an existing format is not a new use. Neither is a fixed format the PR does not control, such as a web container. The reasons and rules are in `skills/dapp-builder/references/cryptography.md`.
+
 ## Review Process
 
 ```bash

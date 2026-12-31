@@ -6,18 +6,40 @@ the Freenet ecosystem is tracked in freenet-core#6561.
 
 ## Why this matters now
 
-A large enough quantum computer breaks X25519, Ed25519, ECDSA/secp256k1 and RSA. It does not
-break AES-256, ChaCha20 or 256-bit hashes such as BLAKE3 and SHA-256. A March 2026 estimate
-(arXiv 2603.28846) puts breaking 256-bit elliptic curves below RSA-2048, at under 1,450 logical
-qubits. Two kinds of exposure follow, and Freenet apps have both:
+X25519, Ed25519, ECDSA (secp256k1 included) and RSA are at risk from two directions:
 
-- **Harvest now, decrypt later.** Contract state is public and any peer can copy it.
-  Anything encrypted with X25519 alone and stored in state, or sent over the network, can be
-  recorded today and decrypted once such a machine exists. This exposure starts on the day you
-  publish, so new designs must not create it.
-- **Forgery.** Signatures can be forged once the machine exists. The urgency comes from
-  migration time: keys end up in contract ids, invites, URLs and shipped binaries, and moving
-  them takes years.
+- **New mathematics.** On December 30, 2026, ODNI, ONCD, NSA, CISA and NIST published a
+  [joint statement](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography)
+  that cites "mathematical discoveries", not only quantum computers. It asks for accelerated
+  migration from cryptography on prime-field elliptic curves other than P-384 and P-521. It
+  names Ed25519, and the description also fits X25519 and secp256k1. It calls DSA, deprecated
+  Diffie-Hellman groups and pairing-based cryptography "the most vulnerable", to be "mitigated
+  immediately". It gives no details of the findings and does not say that Ed25519 is broken.
+- **Quantum computers.** A large enough one breaks all of them. A March 2026 estimate
+  (arXiv 2603.28846) puts breaking 256-bit elliptic curves below RSA-2048, at under 1,450
+  logical qubits.
+
+Neither is known to threaten AES-256, ChaCha20 or 256-bit hashes such as BLAKE3 and SHA-256.
+
+NIST's [transition page](https://csrc.nist.gov/projects/crypto-transitions) now lists curves
+under 384 bits, Ed25519 included, as deprecated, and disallows them after December 31, 2027
+except for legacy use such as verifying old signatures. RSA and the larger curves are deprecated
+after December 31, 2028. These dates do not bind Freenet, but they show how urgent NIST thinks
+the move is. NIST says it remains confident in ML-KEM, ML-DSA and SLH-DSA.
+
+Freenet apps have two kinds of exposure:
+
+- **Record now, decrypt later.** Contract state is public and any peer can copy it. Anything
+  encrypted with X25519 alone and stored in state, or sent over the network, can be recorded
+  today and decrypted whenever X25519 falls. This exposure starts on the day you publish, so new
+  designs must not create it.
+- **Forgery.** Whoever can break Ed25519 can sign as any user or publisher. Do not wait for news
+  of a quantum computer: a mathematical attack needs none, and might not be announced. Moving
+  also takes a long time, because keys end up in contract ids, invites, URLs and shipped binaries.
+
+**So choose the post-quantum half of a hybrid as if it stood alone.** The classical half is an
+extra layer, in case a young post-quantum implementation or its mathematics turns out to be
+flawed. It does not excuse a weak or optional post-quantum half.
 
 Lattice schemes (ML-KEM, ML-DSA) also carry some uncertainty. A November 2026 theoretical
 quantum attack on module lattices is impractical at the standard sizes, but the Cryptography
@@ -39,7 +61,12 @@ where one algorithm can be swapped out. The rules below follow that advice.
      than writing your own.
    - Never use a raw Diffie-Hellman or KEM output directly as a cipher key.
 2. **Sign with a hybrid: Ed25519 + ML-DSA-65, and the verifier requires both.**
-   - ML-DSA-65 is the default because of size; use ML-DSA-87 where size doesn't matter.
+   - ML-DSA-65 is NIST's recommended default; use ML-DSA-87 where size doesn't matter, and do
+     not go below 65.
+   - Keeping Ed25519 as one half is fine. NIST allows a disallowed algorithm as one component of
+     a dual signature if another component is approved. Do not swap it for P-384, which the
+     statement offers only as an interim step: ML-DSA already does that job, and P-384 is itself
+     deprecated after 2028.
    - Where a forged signature cannot be undone and size does not matter, add SLH-DSA, which
      depends only on hash functions. Examples: update manifests, and root or owner keys that
      authorize other keys. Web-container signatures are a freenet-core matter, because the
@@ -79,6 +106,54 @@ where one algorithm can be swapped out. The rules below follow that advice.
    is over 5 KB, while a QR code holds at most 2.3-2.9 KB depending on its error-correction
    level. Share a short hash and resolve it through state, as River's short room handles do
    (`freenet-shortkey`).
+
+9. **Never use DSA or pairing-based cryptography**, not even as half of a hybrid.
+   - Pairings are behind BLS signatures, BBS credentials, Groth16 proofs and KZG commitments
+     (and so many PLONK variants). They are a tempting choice for aggregating signatures or for
+     anonymity. The statement puts them in the most urgent group.
+   - Ring signatures and Bulletproofs on ordinary curves avoid pairings but have the same
+     problem as Ed25519 alone.
+   - To aggregate, store the signatures separately and put digests in summaries. For anonymous
+     credentials there is no standard post-quantum replacement yet, so raise it with the
+     developer before designing around one. Proof systems built only on hashes (STARKs) avoid
+     curves, but measure proof size and verification time in WASM first.
+
+## Apps already live on Ed25519 or X25519 alone
+
+Start planning the move now. Changing a contract's or delegate's cryptography re-keys it, so put
+the changes into one planned re-key (`upgrade-and-migration.md`) instead of several.
+
+**What to move first:**
+
+1. **Encryption of anything that must stay secret.** Send new content keys through the hybrid
+   KEM, and replace long-lived symmetric keys that were shared with X25519 alone. This protects
+   new content only: assume that ciphertext already published has been copied.
+2. **Keys that authorize other keys or code:** owner and root keys, release and update signing. One
+   forgery there gives an attacker everything below it. The web container is the exception: it
+   waits for a shared replacement (`web-container-contract.md`).
+3. **Keys of individual users and records**, the most valuable first.
+
+**Link the old key to the new one while the old one is still trusted.** The old key signs a
+"moved" record that names the `key_set_id` of the new hybrid key set. The new keys sign the same
+record, which also names the old key, so that nobody can claim an identity that is not theirs.
+Such a record is worth most today: once Ed25519 can be forged, a forged one looks exactly the same.
+
+- A contract cannot tell which of two "moved" records came first. Clients should remember the
+  first successor they saw, and stop and warn on a different one instead of following it.
+- For the most valuable keys, also announce the successor somewhere that does not depend on the
+  old key, such as inside an app release.
+
+**Decide what old signatures still count for.** A contract has no clock, so it cannot tell an old
+Ed25519 record from one forged later. Accepting all old state, as `upgrade-and-migration.md`
+advises, leaves that door open. Either:
+
+- have the owner sign, with the new keys, a list of digests of the old records to keep, and
+  refuse any others. This needs the owner to take part in the migration; or
+- accept old records without a list, but only where a forged one does little harm, and never let
+  one override a hybrid record or change keys, permissions or configuration.
+
+**Do not promise users that old web addresses will redirect.** No redirect from an old web
+container to a new one has been tested yet (freenet-core#6568).
 
 ## Sizes (bytes)
 
@@ -148,6 +223,8 @@ Budget state for these sizes from the start (`contract-patterns.md` on state siz
 ## Checklist
 
 - [ ] Nothing new is encrypted to X25519 alone, nor to ML-KEM alone.
+- [ ] The post-quantum half is required, and is strong enough on its own.
+- [ ] Nothing uses DSA or pairings (BLS, BBS, Groth16, KZG).
 - [ ] Signatures are hybrid. Unrecoverable-forgery cases use or add SLH-DSA.
 - [ ] Every key, signature and ciphertext carries an algorithm id and an exact length.
 - [ ] The required algorithms come from parameters or owner-signed configuration, not from

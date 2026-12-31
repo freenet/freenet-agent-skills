@@ -353,6 +353,9 @@ your own re-keys, and it costs one signed 100-byte record per release.
   rotating it moves every pointer address, so keep it offline if you can. River,
   Delta and ghostkeys reuse their web-container key and say so in `FREENET.md`; do
   the same if you reuse yours.
+- **The pointer is signed with Ed25519 alone**, so whoever breaks Ed25519 can point your
+  integrators at other code. A hybrid second generation is planned (freenet-migrate#56) and will
+  have a new address. Keep using this one until then; do not write your own.
 - **Gate `version` on a single committed monotonic counter**, the way a
   web-container version counter works, never a wall-clock timestamp. You can never
   go back down, so a timestamp throws away most of the version space.

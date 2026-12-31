@@ -36,7 +36,8 @@ A [ghost key](https://freenet.org/ghostkey/) is an Ed25519 keypair blind-signed
 donation. The certificate proves a donation of $X on date Y and cannot be linked to
 the payment or the payer.
 
-- **Monetary cost cannot be beaten with hardware.** Keys cost from $1 (see
+- **Faster hardware does not make them cheaper** while their signatures hold (see the limit
+  below). Keys cost from $1 (see
   freenet.org), so ten thousand identities cost at least ten thousand dollars.
 - **The cost is transferred, not burned.**
 - **It is graduated.** The certificate carries amount and date, so you can accept
@@ -48,6 +49,19 @@ the payment or the payer.
 - **Signatures are scoped to the app.** The delegate wraps every message in a
   `ScopedPayload` naming the requesting app, so a signature obtained by app A does
   not verify as one made for app B.
+
+**The limit: ghost keys rest on Ed25519 and RSA.** The master key and the user's key are Ed25519,
+and the blind signature between them is RSA-2048. Someone who broke either could mint ghost keys
+without donating, or sign with another person's. `cryptography.md` explains why that is a present
+concern. No post-quantum blind signature has been standardized as of December 2026, so the RSA step
+cannot be replaced yet (freenet/ghostkeys#68 tracks a new certificate format). Until then:
+
+- **Use a ghost key as an entry cost**, against spam and floods. Do not make it the only protection
+  for something valuable, such as money, moderator powers or access to private data. Require your
+  app's own hybrid signature for those.
+- **Make the proof replaceable.** Store a raw integer for the kind of proof with its bytes, and take
+  the accepted kinds from owner-signed configuration in state, so that a new kind does not
+  invalidate old records. A new verifier still changes the WASM, which is a re-key.
 
 ### Integration sketch
 
@@ -88,8 +102,7 @@ rules that matter:
 ### Which to use
 
 **A service that spends resources per request leads with ghost keys.** Gate it on a
-ghost key with a per-key limit. Money is the one cost an attacker cannot beat with
-hardware, and the limit bounds what one key can spend.
+ghost key with a per-key limit. Faster hardware does not reduce that cost, and the limit bounds what one key can spend.
 
 **A user action that must stay free, such as reporting, offers a slow proof-of-work as
 the fallback**, shown after the ghost-key option. Keep offering the ghost key while the

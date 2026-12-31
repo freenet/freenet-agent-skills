@@ -2,7 +2,8 @@
 
 This is the hub for upgrading a live Freenet dApp: the playbook below, then the discipline behind it (migration
 properties, test harness, rollout). Contract mechanics are under "Contract mechanics" below, and delegate mechanics in
-`delegate-migration.md`. Design for it before your first release; read it before your second.
+`delegate-migration.md`. Design for it before your first release; read it before your second. To move a live app off
+Ed25519 or X25519 alone, also read `cryptography.md` → "Apps already live on Ed25519 or X25519 alone".
 
 ## Upgrading a Freenet dApp: the painless path
 
@@ -202,7 +203,7 @@ contract's *state* is an ordinary update at an unchanged address, and that is a
 first-class upgrade path, not a loophole:
 
 - **Your webapp is state.** Shipping a new UI build is an in-place update of a
-  web container contract at a permanent URL. It re-keys nothing, and needs no
+  web container contract at an unchanged URL. It re-keys nothing, and needs no
   migration and no redirect contract. See `web-container-contract.md`.
 - **This whole document is about the other case** — your data contracts and
   delegates, where the WASM itself changes and state has to be carried forward.

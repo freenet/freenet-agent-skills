@@ -4,7 +4,8 @@ Patterns for contract state contributed by several parties, or controlled by one
 
 ## Authentication Patterns
 
-Every field in contract state must be authorized somehow. Two patterns cover most cases:
+Every field in contract state must be authorized somehow. Two patterns cover most cases.
+`SignatureSet` is the hybrid Ed25519 + ML-DSA set from `freenet-crypto` (`cryptography.md`).
 
 ### Per-Item Signatures
 
@@ -20,7 +21,7 @@ pub struct InboxMessage {
     pub sender: MemberId,
     pub timestamp: u64,
     pub ciphertext: Vec<u8>,
-    pub signature: Signature,  // sender signs canonical bytes of the message
+    pub signatures: SignatureSet,  // sender signs canonical bytes of the message
     pub room_owner: MemberId,  // names the room of the membership claim
 }
 ```
@@ -41,8 +42,8 @@ pub struct Inbox {
 
 pub struct AuthorizedRecipientState {
     pub state: RecipientState,
-    /// Recipient's signature over canonical bytes of `state`.
-    pub signature: Signature,
+    /// Recipient's signatures over canonical bytes of `state`.
+    pub signatures: SignatureSet,
 }
 
 pub struct RecipientState {
@@ -181,14 +182,14 @@ Bind an anchor in the bytes covered by every signature. Without one, a signed pa
 
 The anchor must name this instance across re-keys, and the verifier takes it from parameters, never from the record. If the record also carries it as a field, the verifier compares that field against the parameters.
 
-- A signer's own key never counts: Ed25519 already binds it.
+- A signer's own key never counts: the signature already binds it.
 - An owner key counts only if the parameters are that key alone. An app-chosen id in the parameters is the general form.
 - Never bind a `ContractInstanceId`. It moves on every re-key, so every record would fail verification under the successor.
 
 ```rust
 pub fn build_signed_payload_bytes(
     sender: MemberId,
-    recipient_vk: &VerifyingKey,  // <-- anchor: from parameters, binds to this inbox
+    recipient_id: &[u8; 32],      // <-- anchor: `key_set_id` from parameters, binds to this inbox
     room_owner: MemberId,         // <-- binds to membership claim
     timestamp: u64,
     ciphertext: &[u8],
@@ -260,7 +261,7 @@ pub fn build_signed_payload_bytes(...) -> Vec<u8> {
     let ct_len: u32 = ciphertext.len().try_into().expect("ct < 4 GiB");
     let mut out = Vec::with_capacity(...);
     out.extend_from_slice(&sender.to_le_bytes());        // fixed-length
-    out.extend_from_slice(recipient_vk.as_bytes());       // 32 bytes
+    out.extend_from_slice(recipient_id);                  // 32 bytes
     out.extend_from_slice(&room_owner.to_le_bytes());     // fixed-length
     out.extend_from_slice(&timestamp.to_le_bytes());      // 8 bytes
     out.extend_from_slice(&ct_len.to_le_bytes());         // 4 bytes
