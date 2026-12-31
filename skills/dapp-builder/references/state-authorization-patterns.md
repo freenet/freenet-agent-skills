@@ -18,11 +18,11 @@ pub struct Inbox {
 }
 
 pub struct InboxMessage {
-    pub sender: MemberId,
+    pub sender: [u8; 32],  // `key_set_id` of the sender's keys
     pub timestamp: u64,
     pub ciphertext: Vec<u8>,
     pub signatures: SignatureSet,  // sender signs canonical bytes of the message
-    pub room_owner: MemberId,  // names the room of the membership claim
+    pub room_owner: [u8; 32],  // names the room of the membership claim
 }
 ```
 
@@ -534,7 +534,7 @@ untrusted input. A test asserting `V1` rejects tampering says nothing about `V0`
 The host enforces `MAX_STATE_SIZE = 50 MiB` as a hard correctness backstop — a PUT/UPDATE that would exceed it is rejected outright. Plan caps so worst-case state fits with margin:
 
 - Per-item cap × max-items + envelope overhead ≤ 50 MiB.
-- Including auth metadata (signatures are 64 bytes, VKs 32 bytes, etc.).
+- Including auth metadata (for Ed25519 + ML-DSA-65, a signature set is about 3.4 KB and a key set about 2 KB; see `cryptography.md` → "Sizes").
 - Including any tombstone/log structures.
 
 **A count cap is not a size bound.** `MAX_ITEMS = 1000` bounds nothing if an item

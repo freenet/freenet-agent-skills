@@ -91,7 +91,8 @@ where one algorithm can be swapped out. The rules below follow that advice.
 5. **Include verifiers for two post-quantum families**, ML-DSA and SLH-DSA, even if you
    require only one. For SLH-DSA, use `freenet-crypto` 0.1.1 or later with its `slh-dsa`
    feature. A contract id is the hash of its code, so adding a verifier later is a re-key. If
-   the code already has one, switching algorithms is a configuration change.
+   the code already has one, switching algorithms is a configuration change, though each identity
+   that adds a key gets a new `key_set_id`.
 6. **Hash the key set into the parameters; keep the keys in state.**
    - ML-DSA and ML-KEM keys are 1.2-2.6 KB, so a contract parameter or link that embeds one
      becomes unusable.
