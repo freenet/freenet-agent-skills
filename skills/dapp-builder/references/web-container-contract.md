@@ -212,8 +212,8 @@ Until it ships:
   store until the delegate also accepts the new id and gives it the secrets stored under the old one.
   Allow that exact id once it is known, never any caller. Ship that delegate, and let it copy the
   secrets, while users still open the old address. Drop the old id once they have moved, because a
-  forged UI at the old address could still use it. Each of these changes re-keys the delegate, so carry its secrets forward
-  (`delegate-migration.md`).
+  forged UI at the old address could still use it. Each of these changes re-keys the delegate, so
+  carry its secrets forward (`delegate-migration.md`).
 
 ## Rehearse before your first production publish
 
