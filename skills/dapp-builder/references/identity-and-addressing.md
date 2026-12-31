@@ -180,37 +180,56 @@ any of them gives every user a new address and an empty contract. Make it part o
 ### Replacing keys later
 
 The address commits to the *initial* key set for good, so a later change of signing keys must not
-touch it. Put a **successor record** in state instead, holding a version number and the new key set.
-Keys from the initial set sign it, under a signing domain of its own and together with the address.
-The new keys sign it too, so that nobody can name keys that are not theirs. The contract keeps checking
-the initial keys against the parameter, and then takes the current keys from the valid successor with
-the highest version. If two have the same version, a fixed rule picks one, such as the smaller hash
-of the new key set.
+touch it. Put a **successor record** in state instead. It holds a version number and the new key set,
+and it is signed under a domain of its own, over the address, the version and the new key set, by
+keys from the initial set and by the new keys. The contract:
+
+- keeps checking the initial keys against the parameter;
+- checks that the new key set has exactly the required algorithms, so that a successor cannot drop
+  the post-quantum key;
+- keeps one successor: the highest version, then the smaller hash of the new key set, then the
+  smaller hash of the whole record, signatures included. The last step matters because one key set
+  can come with different valid signatures.
+
+Two "moved" records are both kept (`cryptography.md`) because anyone who breaks Ed25519 can forge
+one. Naming a successor should need keys that still hold, so here a conflict comes from the owner's
+own devices, or from a thief, whom no rule in the contract can stop. A client should still warn if the keys it
+remembers were replaced by a successor with the same version.
 
 **Decide before the first release which keys may sign it.** They must be in the initial key set,
 because adding one later changes the address. For an identity meant to last, add a reserve key from a
 different family, SLH-DSA, and require it together with the everyday keys. Then someone
-who breaks Ed25519 and ML-DSA still cannot name a successor. It adds only 38 bytes to the key set,
-but its signature is 7,856 bytes and slow to make (`cryptography.md`). The code that
-checks successors can come later, in a contract upgrade that keeps the address. The key cannot.
+who breaks Ed25519 and ML-DSA still cannot name a successor. Without a reserve key, they can, with a
+higher version than yours.
 
-A successor does not rescue an owner whose secrets were all stolen: the thief can sign one too.
+- It adds only 38 bytes to the key set, but its signature is 7,856 bytes and slow to make
+  (`cryptography.md`). Ordinary records must still require `HYBRID_DEFAULT` only.
+- Generate it from a seed of its own and keep that offline. `SigningKeySet::from_seed` derives all its
+  keys from one seed, so a thief who gets that seed gets the reserve key too. Join the public keys
+  with `VerifyingKeySet::new`.
+- The code that checks successors can come later, in a contract upgrade that keeps the address. The
+  key cannot.
+- **Keep the initial secrets for the life of the address**, even after replacing the keys. Every
+  successor needs all of them, and whoever steals them all can name one too.
 
 **Cancelling what the old keys signed can break merging.** If the old keys may be broken, you
 will want a successor to cancel the records they signed, because a contract cannot tell an old record
-from one forged later. But then the merged result can depend on how merges were grouped, and nodes
-end up with different states. A randomized model of a chat room showed two causes:
+from one forged later. The owner signs the ones worth keeping again, encryption keys included. But
+then the merged result can depend on how merges were grouped, and nodes end up with different
+states. Randomized models showed two causes, each with its remedy:
 
-- **A cap on the number of records.** An old record takes a slot and pushes out a good one. If the
-  successor arrives before that, the old record is gone and the good one stays. If it arrives
-  after, both are lost.
-- **Two signed versions of one record compared without looking at the key version first.** The
-  version signed by the old key wins, is then cancelled, and the newer one is already gone.
+- **A cap shared by the owner's records and other people's.** An old owner record takes a slot and
+  pushes out someone else's. If the successor arrives before that, the other record stays. If it
+  arrives after, both are lost. *Cap each author's records separately.*
+- **Two signed versions of one record compared without looking first at which keys signed them.** The
+  version signed by the old keys wins, is then cancelled, and the newer one is already gone.
+  *Compare first by the order that picks the successor: version, then hash of the key set. The
+  version alone is not enough when two successors share it.*
 
-With no cap, and with the key version compared first, the model found no differences. That is a
-starting point and not a proof. Settle the rule before you ship it, and test your real merge for
-`merge(merge(a, b), c) == merge(a, merge(b, c))` on random states that include successors and
-full lists. Testing only that `merge(a, b) == merge(b, a)` misses this: it never failed in the model.
+With both remedies the models found no differences. They are small and do not include your other
+rules, so this is a starting point and not a proof. Test your real merge for
+`merge(merge(a, b), c) == merge(a, merge(b, c))` on random states that include full lists and
+successors, some with the same version. Testing only that `merge(a, b) == merge(b, a)` misses both causes.
 
 ## Identity must not be a contract key
 
@@ -256,7 +275,8 @@ locally and never travels.
 - [ ] The contract parameter is the same 24 bytes, so a link is enough to compute the contract key.
 - [ ] The full keys live in state, and `validate_state` rejects state whose initial keys do not
       hash to the address.
-- [ ] Any key that may later authorize a key change is already in the initial key set.
+- [ ] Any key that may later authorize a key change is already in the initial key set, and the
+      initial secrets are kept for good.
 - [ ] If a successor cancels older records, the merge is tested for grouping as well as order.
 - [ ] The identity users share is the address, never a contract key.
 - [ ] WASM-upgrade migration copies state across contract keys but keeps the

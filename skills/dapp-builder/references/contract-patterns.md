@@ -334,7 +334,8 @@ impl SignedMember {
     /// may join (an invitation, a ghost key) is a separate check.
     pub fn verify(&self, params: &RoomParameters) -> Result<(), String> {
         check_algs(&self.keys)?;
-        let mut payload = params.room_id.to_vec();
+        let mut payload = params.owner_id.to_vec(); // these two name the room
+        payload.extend_from_slice(&params.room_id);
         payload.extend_from_slice(&member_id(&self.keys)); // binds the whole key set
         self.keys
             .verify_exact(HYBRID_DEFAULT, MEMBER, &payload, &self.signatures)
@@ -354,7 +355,8 @@ impl SignedMessage {
         if member_id(author_keys) != self.author {
             return Err("these are not the author's keys".into());
         }
-        let mut payload = params.room_id.to_vec(); // binds the message to this room
+        let mut payload = params.owner_id.to_vec(); // these two bind the message to this room
+        payload.extend_from_slice(&params.room_id);
         payload.extend_from_slice(&self.author);    // binds it to the author's whole key set
         payload.extend_from_slice(&self.content.to_bytes());
         author_keys
@@ -400,11 +402,11 @@ fn payload_v1(id: u64, title: &str, content: &str) -> Vec<u8> {
     buf
 }
 
-// V2 adds `order`. It also binds two things from the parameters: `room_id`, which names
-// this instance across re-keys, and the signer's id, here the owner's.
+// V2 adds `order`. It also binds `owner_id` and `room_id` from the parameters. Together they
+// name this instance across re-keys, and `owner_id` is also the signer's id here.
 fn payload_v2(params: &RoomParameters, id: u64, title: &str, content: &str, order: u32) -> Vec<u8> {
-    let mut buf = params.room_id.to_vec();
-    buf.extend_from_slice(&params.owner_id);
+    let mut buf = params.owner_id.to_vec();
+    buf.extend_from_slice(&params.room_id);
     buf.extend_from_slice(&id.to_le_bytes());
     push_field(&mut buf, title.as_bytes());
     push_field(&mut buf, content.as_bytes());
@@ -511,6 +513,7 @@ Parameters are fixed at contract creation and determine the contract's identity:
 pub struct RoomParameters {
     pub owner_id: [u8; 24],  // first 24 bytes of `key_set_id` of the owner's initial keys, which live in state
     pub room_id: [u8; 32],   // only if one owner has several rooms; a link must then carry it too
+                             // and signatures must cover both, as another owner can reuse it
 }
 
 // Contract key = BLAKE3(BLAKE3(wasm) || parameters)

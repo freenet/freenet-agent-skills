@@ -113,7 +113,7 @@ where one algorithm can be swapped out. The rules below follow that advice.
    the version.
 8. **Never put raw keys in invites, links or QR codes.** One ML-DSA-65 key plus one signature
    is over 5 KB, while a QR code holds at most 2.3-2.9 KB depending on its error-correction
-   level. Share the 24-byte address (33 base58 characters) and read the keys from state
+   level. Share the 24-byte address (at most 33 base58 characters) and read the keys from state
    (`identity-and-addressing.md`).
 
 9. **Never use DSA or pairing-based cryptography**, not even as half of a hybrid.
@@ -252,7 +252,7 @@ Budget state for these sizes from the start (`contract-patterns.md` on state siz
 - [ ] The tag is inside the signed bytes, and so is the signer's `key_set_id`.
 - [ ] Verifiers for both ML-DSA and SLH-DSA are in the contract.
 - [ ] Changing the required set needs signatures under the current set and never drops a post-quantum family.
-- [ ] Parameters hold a hash of the whole key set. Keys live in state. Invites carry short
-      hashes.
+- [ ] Parameters hold the first 24 bytes of the hash of the whole key set. Keys live in state.
+      Invites carry the same 24 bytes, not keys.
 - [ ] State, deltas and work bounds were sized and measured with post-quantum sizes.
 - [ ] Crate versions are at or above the fixed releases listed above, with `default-features = false` and `zeroize` on.

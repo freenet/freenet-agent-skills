@@ -4,10 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## 1.46.16 (2026-12-31)
 
-**dapp-builder: addresses are 24 bytes and cover the whole key set.** `identity-and-addressing.md` recommended 16 bytes. That stops anyone matching an existing address, but about 2^64 work makes two key sets for one address of your own, and then nodes can disagree about who the owner is. The address is now the first 24 bytes (33 base58 characters) of `key_set_id` over the identity's first key set, and the contract parameter is the same 24 bytes, so a link is enough to find the contract.
+**dapp-builder: addresses are 24 bytes and cover the whole key set.** `identity-and-addressing.md` recommended 16 bytes. That stops anyone matching an existing address, but about 2^64 work makes two key sets for one address of your own, and then nodes can disagree about who the owner is. The address is now the first 24 bytes (at most 33 base58 characters) of `key_set_id` over the identity's first key set, and the contract parameter is the same 24 bytes, so a link is enough to find the contract.
 
 - New: how to replace keys later without changing the address, which keys must be in the first key set for that, and how cancelling old records can make nodes disagree.
 - New: never use a prefix of a key or a non-cryptographic hash as an address.
+- The room example in `contract-patterns.md` now signs `owner_id` as well as `room_id`, because another owner can reuse a `room_id`. If you copied it, changing the signed bytes needs a versioned signature.
 - The parameter examples in `contract-patterns.md` and `state-authorization-patterns.md` use 24 bytes too.
 - An app that is already live should not just change the length: that gives every user a new address. The page says what to do instead.
 
