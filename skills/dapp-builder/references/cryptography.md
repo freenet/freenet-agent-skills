@@ -6,26 +6,27 @@ the Freenet ecosystem is tracked in freenet-core#6561.
 
 ## Why this matters now
 
-X25519, Ed25519, ECDSA (secp256k1 included) and RSA are at risk from two directions:
+X25519, Ed25519 and ECDSA (secp256k1 included) are at risk from two directions, and NIST's
+[transition page](https://csrc.nist.gov/projects/crypto-transitions) cites both:
 
 - **New mathematics.** On December 30, 2026, ODNI, ONCD, NSA, CISA and NIST published a
   [joint statement](https://www.nist.gov/news-events/news/2026/12/usg-follow-joint-statement-post-quantum-cryptography)
-  that cites "mathematical discoveries", not only quantum computers. It asks for accelerated
+  that cites "mathematical discoveries" as the reason for more urgency. It asks for accelerated
   migration from cryptography on prime-field elliptic curves other than P-384 and P-521. It
   names Ed25519, and the description also fits X25519 and secp256k1. It calls DSA, deprecated
   Diffie-Hellman groups and pairing-based cryptography "the most vulnerable", to be "mitigated
-  immediately". It gives no details of the findings and does not say that Ed25519 is broken.
-- **Quantum computers.** A large enough one breaks all of them. A March 2026 estimate
+  immediately". It does not list RSA, gives no details of the findings, and does not say that
+  Ed25519 is broken.
+- **Quantum computers.** A large enough one breaks all of these, and RSA too. A March 2026 estimate
   (arXiv 2603.28846) puts breaking 256-bit elliptic curves below RSA-2048, at under 1,450
   logical qubits.
 
 Neither is known to threaten AES-256, ChaCha20 or 256-bit hashes such as BLAKE3 and SHA-256.
 
-NIST's [transition page](https://csrc.nist.gov/projects/crypto-transitions) now lists curves
-under 384 bits, Ed25519 included, as deprecated, and disallows them after December 31, 2027
-except for legacy use such as verifying old signatures. RSA and the larger curves are deprecated
-after December 31, 2028. These dates do not bind Freenet, but they show how urgent NIST thinks
-the move is. NIST says it remains confident in ML-KEM, ML-DSA and SLH-DSA.
+NIST now lists curves under 384 bits, Ed25519 included, as deprecated, and disallows them after
+December 31, 2027 except for legacy use such as verifying old signatures. RSA, P-384 and P-521 are
+deprecated after December 31, 2028. These dates do not bind Freenet, but they show how urgent NIST
+thinks the move is. NIST says it remains confident in ML-KEM, ML-DSA and SLH-DSA.
 
 Freenet apps have two kinds of exposure:
 
@@ -99,6 +100,10 @@ where one algorithm can be swapped out. The rules below follow that advice.
      keys in state against it.
    - The hash and truncation rules are in `identity-and-addressing.md`. A hash binding is
      itself unaffected by quantum computers at the lengths given there.
+   - A signature binds one key, not the set. Put the signer's `key_set_id` in the bytes of every
+     signed record, and refuse key sets with algorithms you did not ask for. Otherwise anyone can
+     add a key to someone's public set and get a new identity under which the existing signatures
+     still verify (`contract-patterns.md` → "Cryptographic Verification").
 7. **Use 256-bit symmetric crypto:** AES-256-GCM or (X)ChaCha20-Poly1305. Derive keys with
    HKDF-SHA256 or BLAKE3 `derive_key`, with a context string naming the app, the purpose and
    the version.
@@ -136,21 +141,30 @@ the changes into one planned re-key (`upgrade-and-migration.md`) instead of seve
 **Link the old key to the new one while the old one is still trusted.** The old key signs a
 "moved" record that names the `key_set_id` of the new hybrid key set. The new keys sign the same
 record, which also names the old key, so that nobody can claim an identity that is not theirs.
-Such a record is worth most today: once Ed25519 can be forged, a forged one looks exactly the same.
+Give it a signing domain of its own, name the app or instance it applies to, and store the new
+keys with it, because an id alone verifies nothing. Such a record is worth most today: once Ed25519 can be forged, a forged one looks exactly the same.
 
-- A contract cannot tell which of two "moved" records came first. Clients should remember the
-  first successor they saw, and stop and warn on a different one instead of following it.
-- For the most valuable keys, also announce the successor somewhere that does not depend on the
-  old key, such as inside an app release.
+- A contract cannot tell which of two "moved" records came first. If two valid ones name different
+  successors, it should keep two of them, chosen by a deterministic rule, so that the conflict stays
+  visible. A tie-break that keeps only one lets a forger grind a winner.
+- Clients should remember the first successor they saw, and stop and warn on a conflict instead of
+  following either.
+- For the most valuable keys, also announce the successor somewhere that does not depend on
+  Ed25519. An app release served from a web container does depend on it.
 
 **Decide what old signatures still count for.** A contract has no clock, so it cannot tell an old
 Ed25519 record from one forged later. Accepting all old state, as `upgrade-and-migration.md`
 advises, leaves that door open. Either:
 
-- have the owner sign, with the new keys, a list of digests of the old records to keep, and
-  refuse any others. This needs the owner to take part in the migration; or
+- have each author sign their own records again with their new keys. Records of authors who never
+  return are lost; or
+- have the owner sign, with the new keys, a list of digests of the old records to keep, "moved"
+  records included. The migration copies only listed records, and the merge drops unlisted ones in
+  its cleanup instead of refusing the whole state. Do not mark the migration finished before the list
+  exists: a record missing from it is lost, including one an old client writes later; or
 - accept old records without a list, but only where a forged one does little harm, and never let
-  one override a hybrid record or change keys, permissions or configuration.
+  one override a hybrid record or change permissions or configuration. A "moved" record is the one
+  old signature that changes a key, which is why a conflict between two must stop the client.
 
 **Do not promise users that old web addresses will redirect.** No redirect from an old web
 container to a new one has been tested yet (freenet-core#6568).
@@ -229,7 +243,7 @@ Budget state for these sizes from the start (`contract-patterns.md` on state siz
 - [ ] Every key, signature and ciphertext carries an algorithm id and an exact length.
 - [ ] The required algorithms come from parameters or owner-signed configuration, not from
       the signer.
-- [ ] The tag is inside the signed bytes.
+- [ ] The tag is inside the signed bytes, and so is the signer's `key_set_id`.
 - [ ] Verifiers for both ML-DSA and SLH-DSA are in the contract.
 - [ ] Changing the required set needs signatures under the current set and never drops a post-quantum family.
 - [ ] Parameters hold a hash of the whole key set. Keys live in state. Invites carry short

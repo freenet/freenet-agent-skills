@@ -302,12 +302,43 @@ fn merge(a: &Self, b: &Self) -> Self {
 ```rust
 use freenet_crypto::{key_set_id, SignatureSet, VerifyingKeySet, HYBRID_DEFAULT};
 
+// One domain per use. `HYBRID_DEFAULT` is Ed25519 and ML-DSA-65, both required. It is fixed
+// in the code here; to change it without a re-key, take it from owner-signed configuration.
 const MEMBER_KEYS: &[u8] = b"myapp:member-keys";
+const MEMBER: &[u8] = b"myapp:member";
 const MESSAGE: &[u8] = b"myapp:message";
 
 /// 32 bytes that stand for a member's whole hybrid key set.
 pub fn member_id(keys: &VerifyingKeySet) -> [u8; 32] {
     key_set_id(MEMBER_KEYS, keys).expect("a non-empty domain is always accepted")
+}
+
+/// The keys must be for exactly the required algorithms, with nothing added.
+fn check_algs(keys: &VerifyingKeySet) -> Result<(), String> {
+    if keys.keys().iter().map(|k| k.alg()).eq(HYBRID_DEFAULT.iter().copied()) {
+        Ok(())
+    } else {
+        Err("wrong set of key algorithms".into())
+    }
+}
+
+#[derive(Clone)]
+pub struct SignedMember {
+    pub keys: VerifyingKeySet,
+    pub signatures: SignatureSet,
+}
+
+impl SignedMember {
+    /// Shows that the holder of these keys asked to join this room. Whether they
+    /// may join (an invitation, a ghost key) is a separate check.
+    pub fn verify(&self, params: &RoomParameters) -> Result<(), String> {
+        check_algs(&self.keys)?;
+        let mut payload = params.room_id.to_vec();
+        payload.extend_from_slice(&member_id(&self.keys)); // binds the whole key set
+        self.keys
+            .verify_exact(HYBRID_DEFAULT, MEMBER, &payload, &self.signatures)
+            .map_err(|e| format!("invalid signature: {e}"))
+    }
 }
 
 pub struct SignedMessage {
@@ -317,15 +348,14 @@ pub struct SignedMessage {
 }
 
 impl SignedMessage {
-    /// `author_keys` comes from the member record filed under `self.author`.
+    /// `author_keys` comes from the verified member record filed under `self.author`.
     pub fn verify(&self, params: &RoomParameters, author_keys: &VerifyingKeySet) -> Result<(), String> {
         if member_id(author_keys) != self.author {
             return Err("these are not the author's keys".into());
         }
         let mut payload = params.room_id.to_vec(); // binds the message to this room
+        payload.extend_from_slice(&self.author);    // binds it to the author's whole key set
         payload.extend_from_slice(&self.content.to_bytes());
-        // The contract, not the signer, says which algorithms are required: here
-        // Ed25519 and ML-DSA-65, both of them. `verify_exact` also refuses extras.
         author_keys
             .verify_exact(HYBRID_DEFAULT, MESSAGE, &payload, &self.signatures)
             .map_err(|e| format!("invalid signature: {e}"))
@@ -333,14 +363,18 @@ impl SignedMessage {
 }
 ```
 
-Three things to get right around it, with the reasons in `cryptography.md`:
+Three things to get right around it:
 
+- **Sign the signer's `key_set_id`, in every signed record.** Each signature in a set covers its own
+  algorithm's key and nothing says which keys belong together. Without the id in the signed bytes,
+  anyone can add a spare key to a member's public key set, or mix two members' sets, and get a new
+  id under which the old signatures still verify. Test both cases for every signed record.
 - **Merge the members before you look up an author's keys**, and drop messages from unknown
   authors in the cleanup after the union. Otherwise the result depends on which arrived first.
 - **Check the owner's keys against the parameters.** The parameters hold only their `key_set_id`, so
   `validate_state` compares it with the id of the keys in state before it uses them.
-- **Limit the size of a key set that a stranger supplies.** A set may carry keys for algorithms your
-  build does not know, up to 64 KB each.
+
+To derive serde's traits on these structs, turn on the crate's `serde` feature.
 
 When adding new fields to signed structs, include them in the signing bytes immediately. If old data has signatures that do not cover the new field, use versioned signatures, and accept the old version only with the new field at its default. A contract cannot tell an old record from a new one shaped to look old, so the default must carry no power.
 
@@ -364,10 +398,11 @@ fn payload_v1(id: u64, title: &str, content: &str) -> Vec<u8> {
     buf
 }
 
-// V2 adds `order`. It also binds `room_id` from the parameters, which names this
-// instance across re-keys.
-fn payload_v2(room_id: &[u8; 32], id: u64, title: &str, content: &str, order: u32) -> Vec<u8> {
-    let mut buf = room_id.to_vec();
+// V2 adds `order`. It also binds two things from the parameters: `room_id`, which names
+// this instance across re-keys, and the signer's id, here the owner's.
+fn payload_v2(params: &RoomParameters, id: u64, title: &str, content: &str, order: u32) -> Vec<u8> {
+    let mut buf = params.room_id.to_vec();
+    buf.extend_from_slice(&params.owner_id);
     buf.extend_from_slice(&id.to_le_bytes());
     push_field(&mut buf, title.as_bytes());
     push_field(&mut buf, content.as_bytes());
@@ -382,7 +417,7 @@ enum SignedForm { V1, V2 }
 impl SignedItem {
     // `owner` is the key set in state, already checked against `params.owner_id`.
     fn verify(&self, id: u64, params: &RoomParameters, owner: &VerifyingKeySet) -> Result<SignedForm, String> {
-        let v2 = payload_v2(&params.room_id, id, &self.title, &self.content, self.order);
+        let v2 = payload_v2(params, id, &self.title, &self.content, self.order);
         if owner.verify_exact(HYBRID_DEFAULT, ITEM_V2, &v2, &self.signatures).is_ok() {
             return Ok(SignedForm::V2);
         }
@@ -487,8 +522,8 @@ anything you put here. Shipping a parameter you intend to fill in afterwards is 
 permanent defect that is only discovered when someone tries. A marketplace shipped
 an empty trusted-bridge list meaning to configure it post-launch; every store
 created under it is permanently unable to accept payment. Anything mutable belongs
-in *state*, gated by a signature, with the parameter holding only the id of
-the keys that authorize the change.
+in *state*, gated by a signature, with the parameter holding only the id
+of the keys that authorize the change.
 
 **Keep parameters small.** Every client must carry the exact parameter bytes to
 GET/PUT/subscribe an instance, and the parameters often become the basis of a

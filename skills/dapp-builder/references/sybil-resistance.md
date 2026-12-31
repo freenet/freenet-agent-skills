@@ -52,7 +52,7 @@ the payment or the payer.
 
 **The limit: ghost keys rest on Ed25519 and RSA.** The master key and the user's key are Ed25519,
 and the blind signature between them is RSA-2048. Someone who broke either could mint ghost keys
-without donating, or sign with another person's. `cryptography.md` explains why that is a present
+without donating, and someone who broke Ed25519 could also sign with another person's. `cryptography.md` explains why that is a present
 concern. No post-quantum blind signature has been standardized as of December 2026, so the RSA step
 cannot be replaced yet (freenet/ghostkeys#68 tracks a new certificate format). Until then:
 
@@ -91,7 +91,8 @@ rules that matter:
   app, not through yours. To bind it, `validate_state` compares it against a list in
   the parameters, but that list is frozen with the key: pin the container, keep every
   past id, and treat adding one as a parameters-only re-key. If the web app must be
-  able to move, do not bind to it.
+  able to move, do not bind to it. Every web app is expected to move once
+  (`web-container-contract.md` → "The planned move to post-quantum keys").
 - Keep the proof with the record and verify it in `validate_state`. A PUT to a peer
   not yet holding the contract runs validation only, so a proof checked only in
   `update_state` is skipped. Filter in `update_state` as well, so a bad record is

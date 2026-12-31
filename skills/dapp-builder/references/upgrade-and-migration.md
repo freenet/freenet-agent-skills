@@ -123,6 +123,10 @@ buys is not convenience — it is that **a user who never opens your app again
 still has their data carried forward, by whoever does.** Migration stops
 depending on the continued participation of the person whose data it is.
 
+**One exception: old records signed with Ed25519 alone.** Accepting them forever lets anyone who
+breaks Ed25519 add forged "old" records. Decide what they still count for: see `cryptography.md` →
+"Apps already live on Ed25519 or X25519 alone".
+
 ### A derivation change breaks that default by construction
 
 Change how a record's identity is derived — what its id hashes over — and every

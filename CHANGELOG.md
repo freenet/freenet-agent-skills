@@ -7,7 +7,7 @@ All notable changes to this project will be documented in this file.
 **dapp-builder, skeptical-reviewer: update the cryptography advice for the December 30 US government statement on elliptic curves.** The skill said signatures could be forged only once a quantum computer exists. The statement also cites new mathematical results, and NIST now lists Ed25519 as deprecated. Hybrid Ed25519 + ML-DSA and X25519 + ML-KEM remain the advice.
 
 - New: never use DSA or pairings (BLS, BBS, Groth16, KZG), and what to move first in an app already live on Ed25519 or X25519 alone.
-- The signature examples in `contract-patterns.md` and `state-authorization-patterns.md` are now hybrid, using `freenet-crypto`. The old one used Ed25519 alone.
+- The signature examples in `contract-patterns.md` and `state-authorization-patterns.md` are now hybrid, using `freenet-crypto`, and sign the signer's key-set id. The old one used Ed25519 alone.
 - Webapp URLs are no longer called permanent: one planned move to post-quantum keys will change them. The page says what to do until then.
 - Ghost keys are described as an entry cost, not the only protection for something valuable, because they rest on Ed25519 and RSA.
 - The skeptical reviewer now flags new uses of classical cryptography alone, and of pairings.

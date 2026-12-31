@@ -182,7 +182,8 @@ Bind an anchor in the bytes covered by every signature. Without one, a signed pa
 
 The anchor must name this instance across re-keys, and the verifier takes it from parameters, never from the record. If the record also carries it as a field, the verifier compares that field against the parameters.
 
-- A signer's own key never counts: the signature already binds it.
+- A signer's own key or id never counts: it says who signed, not where the record belongs. Sign it as
+  well, for the reason under "Bind All Relevant Context".
 - An owner key counts only if the parameters are that key alone. An app-chosen id in the parameters is the general form.
 - Never bind a `ContractInstanceId`. It moves on every re-key, so every record would fail verification under the successor.
 
@@ -282,7 +283,7 @@ records. Always `len_le_u32 || bytes`.
 
 The signed bytes should commit to:
 
-- **Sender identity** (cryptographically redundant with using sender's VK to verify, but explicit binding removes ambiguity and matches River's other signed structs).
+- **Sender identity**, as the `key_set_id` of the sender's keys. With a hybrid key set this is required: each signature binds only its own algorithm's key, so without the id anyone can add a key to a public set, or mix two sets, and make a new identity under which existing signatures still verify. (With a single key it is redundant but harmless.)
 - **Instance anchor** from the parameters, never a `ContractInstanceId` (prevents cross-instance replay; see "Cross-Context Binding").
 - **Logical scope** (e.g., `room_owner`, which prevents membership-claim swap).
 - **Timestamp** (replay window for new admissions).
