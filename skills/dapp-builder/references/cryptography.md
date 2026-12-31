@@ -99,8 +99,10 @@ where one algorithm can be swapped out. The rules below follow that advice.
    - Put a domain-separated hash of the tagged signing-key set in the parameters (all
      algorithms of a hybrid identity, not just one), and have `validate_state` check the full
      keys in state against it.
-   - The hash and truncation rules are in `identity-and-addressing.md`. A hash binding is
-     itself unaffected by quantum computers at the lengths given there.
+   - For anything a link must lead to, the parameter is the first 24 bytes of `key_set_id`, the
+     same bytes as in the link. `identity-and-addressing.md` explains the length, and why a key
+     that may later authorize a key change must be in the set from the start. Quantum computers
+     do not threaten a hash binding of that length.
    - A signature binds one key, not the set. Put the signer's `key_set_id` in the bytes of every
      signed record, and refuse key sets with algorithms you did not ask for. Otherwise anyone can
      add a key to someone's public set and get a new identity under which the existing signatures
@@ -111,8 +113,8 @@ where one algorithm can be swapped out. The rules below follow that advice.
    the version.
 8. **Never put raw keys in invites, links or QR codes.** One ML-DSA-65 key plus one signature
    is over 5 KB, while a QR code holds at most 2.3-2.9 KB depending on its error-correction
-   level. Share a short hash and resolve it through state, as River's short room handles do
-   (`freenet-shortkey`).
+   level. Share the 24-byte address (33 base58 characters) and read the keys from state
+   (`identity-and-addressing.md`).
 
 9. **Never use DSA or pairing-based cryptography**, not even as half of a hybrid.
    - Pairings are behind BLS signatures, BBS credentials, Groth16 proofs and KZG commitments

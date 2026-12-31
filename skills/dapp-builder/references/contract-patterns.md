@@ -372,8 +372,9 @@ Three things to get right around it:
   id under which the old signatures still verify. Test both cases for every signed record.
 - **Merge the members before you look up an author's keys**, and drop messages from unknown
   authors in the cleanup after the union. Otherwise the result depends on which arrived first.
-- **Check the owner's keys against the parameters.** The parameters hold only their `key_set_id`, so
-  `validate_state` compares it with the id of the keys in state before it uses them.
+- **Check the owner's keys against the parameters.** The parameters hold only the first 24 bytes
+  of their `key_set_id`, so `validate_state` computes the same from the keys in state and compares
+  before it uses them (`identity-and-addressing.md`).
 
 To derive serde's traits on these structs, turn on the crate's `serde` feature.
 
@@ -508,8 +509,8 @@ Parameters are fixed at contract creation and determine the contract's identity:
 ```rust
 #[derive(Serialize, Deserialize)]
 pub struct RoomParameters {
-    pub owner_id: [u8; 32],  // `key_set_id` of the owner's keys, which live in state
-    pub room_id: [u8; 32],
+    pub owner_id: [u8; 24],  // first 24 bytes of `key_set_id` of the owner's initial keys, which live in state
+    pub room_id: [u8; 32],   // only if one owner has several rooms; a link must then carry it too
 }
 
 // Contract key = BLAKE3(BLAKE3(wasm) || parameters)
@@ -528,8 +529,8 @@ of the keys that authorize the change.
 
 **Keep parameters small.** Every client must carry the exact parameter bytes to
 GET/PUT/subscribe an instance, and the parameters often become the basis of a
-user-facing identifier. Post-quantum public keys run to kilobytes, so store only a
-hash of the key set in parameters and put the full keys in state, with
+user-facing identifier. Post-quantum public keys run to kilobytes, so store only the
+first 24 bytes of the hash of the key set in parameters and put the full keys in state, with
 `validate_state` checking that they hash to the parameter. Older contracts, River's
 among them, embed a 32-byte Ed25519 key directly; do not copy that. See `identity-and-addressing.md` for the full pattern.
 
