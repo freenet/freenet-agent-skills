@@ -107,10 +107,10 @@ not present it as an official Freenet client without the Freenet Project's appro
     X25519 alone, because contract state is public and can be recorded now and decrypted later.
     Sign with Ed25519 + ML-DSA, verifying both, never Ed25519 alone: in December 2026 the US
     government asked for accelerated migration away from it, citing new mathematical results, so
-    the risk no longer waits for a quantum computer. Never use DSA or pairings (BLS, BBS, Groth16, KZG). If the app is
-    already live on Ed25519 or X25519 alone, plan its move now. Tag every key, signature and
-    ciphertext with its algorithm, and put a hash of the key set in parameters rather than the
-    keys, which are kilobytes (`cryptography.md`, `identity-and-addressing.md`).
+    the risk no longer waits for a quantum computer. Never use DSA or pairings (BLS, BBS, Groth16,
+    KZG). If the app is already live on Ed25519 or X25519 alone, plan its move now. Tag every key,
+    signature and ciphertext with its algorithm, and put a hash of the key set in parameters
+    rather than the keys, which are kilobytes (`cryptography.md`, `identity-and-addressing.md`).
 
 **Publishing and the UI**
 
@@ -118,8 +118,9 @@ not present it as an official Freenet client without the Freenet Project's appro
     The container is Ed25519 only, so expect one planned move of every webapp to a new address
     (freenet-core#6568); keep using `fdev website` until then. Decide pin or float before the
     first publish; see `web-container-contract.md` → "What *does* move the URL". `fdev website
-    init` once, then `fdev website publish` or `update` for each release. Do not build a redirect contract. Back up the signing key on day one: lose it and the site is
-    frozen forever.
+    init` once, then `fdev website publish` or `update` for each release. Do not build
+    a redirect contract. Back up the signing key on day one: lose it and the site is frozen
+    forever.
 16. Vendor stylesheets, fonts and scripts. The gateway's same-origin CSP blocks CDNs in
     production even though they work under `dx serve` and `vite dev`.
 17. Drive the UI in a real browser from the first screen, asserting the console in every flow:

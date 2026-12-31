@@ -142,7 +142,8 @@ the changes into one planned re-key (`upgrade-and-migration.md`) instead of seve
 "moved" record that names the `key_set_id` of the new hybrid key set. The new keys sign the same
 record, which also names the old key, so that nobody can claim an identity that is not theirs.
 Give it a signing domain of its own, name the app or instance it applies to, and store the new
-keys with it, because an id alone verifies nothing. Such a record is worth most today: once Ed25519 can be forged, a forged one looks exactly the same.
+keys with it, because an id alone verifies nothing. Such a record is worth most today: once
+Ed25519 can be forged, a forged one looks exactly the same.
 
 - A contract cannot tell which of two "moved" records came first. If two valid ones name different
   successors, it should keep two of them, chosen by a deterministic rule, so that the conflict stays
