@@ -109,8 +109,9 @@ not present it as an official Freenet client without the Freenet Project's appro
     government asked for accelerated migration away from it, citing new mathematical results, so
     the risk no longer waits for a quantum computer. Never use DSA or pairings (BLS, BBS, Groth16,
     KZG). If the app is already live on Ed25519 or X25519 alone, plan its move now. Tag every key,
-    signature and ciphertext with its algorithm, and put a hash of the key set in parameters
-    rather than the keys, which are kilobytes (`cryptography.md`, `identity-and-addressing.md`).
+    signature and ciphertext with its algorithm, and put the first 24 bytes of the
+    key set's hash in parameters rather than the keys, which are kilobytes (`cryptography.md`,
+    `identity-and-addressing.md`).
 
 **Publishing and the UI**
 

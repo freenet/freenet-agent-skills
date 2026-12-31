@@ -334,7 +334,8 @@ impl SignedMember {
     /// may join (an invitation, a ghost key) is a separate check.
     pub fn verify(&self, params: &RoomParameters) -> Result<(), String> {
         check_algs(&self.keys)?;
-        let mut payload = params.room_id.to_vec();
+        let mut payload = params.owner_id.to_vec(); // these two name the room
+        payload.extend_from_slice(&params.room_id);
         payload.extend_from_slice(&member_id(&self.keys)); // binds the whole key set
         self.keys
             .verify_exact(HYBRID_DEFAULT, MEMBER, &payload, &self.signatures)
@@ -354,7 +355,8 @@ impl SignedMessage {
         if member_id(author_keys) != self.author {
             return Err("these are not the author's keys".into());
         }
-        let mut payload = params.room_id.to_vec(); // binds the message to this room
+        let mut payload = params.owner_id.to_vec(); // these two bind the message to this room
+        payload.extend_from_slice(&params.room_id);
         payload.extend_from_slice(&self.author);    // binds it to the author's whole key set
         payload.extend_from_slice(&self.content.to_bytes());
         author_keys
@@ -372,8 +374,9 @@ Three things to get right around it:
   id under which the old signatures still verify. Test both cases for every signed record.
 - **Merge the members before you look up an author's keys**, and drop messages from unknown
   authors in the cleanup after the union. Otherwise the result depends on which arrived first.
-- **Check the owner's keys against the parameters.** The parameters hold only their `key_set_id`, so
-  `validate_state` compares it with the id of the keys in state before it uses them.
+- **Check the owner's keys against the parameters.** The parameters hold only the first 24 bytes
+  of their `key_set_id`, so `validate_state` computes the same from the keys in state and compares
+  before it uses them (`identity-and-addressing.md`).
 
 To derive serde's traits on these structs, turn on the crate's `serde` feature.
 
@@ -399,8 +402,9 @@ fn payload_v1(id: u64, title: &str, content: &str) -> Vec<u8> {
     buf
 }
 
-// V2 adds `order`. It also binds two things from the parameters: `room_id`, which names
-// this instance across re-keys, and the signer's id, here the owner's.
+// V2 adds `order`. It also binds `room_id` and `owner_id` from the parameters. Together they
+// name this instance across re-keys. `owner_id` is also the signer's id, as long as the owner's
+// keys are never replaced (`identity-and-addressing.md`, "Replacing keys later").
 fn payload_v2(params: &RoomParameters, id: u64, title: &str, content: &str, order: u32) -> Vec<u8> {
     let mut buf = params.room_id.to_vec();
     buf.extend_from_slice(&params.owner_id);
@@ -508,8 +512,9 @@ Parameters are fixed at contract creation and determine the contract's identity:
 ```rust
 #[derive(Serialize, Deserialize)]
 pub struct RoomParameters {
-    pub owner_id: [u8; 32],  // `key_set_id` of the owner's keys, which live in state
-    pub room_id: [u8; 32],
+    pub owner_id: [u8; 24],  // first 24 bytes of `key_set_id` of the owner's initial keys, which live in state
+    pub room_id: [u8; 32],   // only if one owner has several rooms; a link must then carry it too
+                             // and signatures must cover both, as another owner can reuse it
 }
 
 // Contract key = BLAKE3(BLAKE3(wasm) || parameters)
@@ -528,8 +533,8 @@ of the keys that authorize the change.
 
 **Keep parameters small.** Every client must carry the exact parameter bytes to
 GET/PUT/subscribe an instance, and the parameters often become the basis of a
-user-facing identifier. Post-quantum public keys run to kilobytes, so store only a
-hash of the key set in parameters and put the full keys in state, with
+user-facing identifier. Post-quantum public keys run to kilobytes, so store only the
+first 24 bytes of the hash of the key set in parameters and put the full keys in state, with
 `validate_state` checking that they hash to the parameter. Older contracts, River's
 among them, embed a 32-byte Ed25519 key directly; do not copy that. See `identity-and-addressing.md` for the full pattern.
 

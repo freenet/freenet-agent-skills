@@ -22,7 +22,7 @@ pub struct InboxMessage {
     pub timestamp: u64,
     pub ciphertext: Vec<u8>,
     pub signatures: SignatureSet,  // sender signs canonical bytes of the message
-    pub room_owner: [u8; 32],  // names the room of the membership claim
+    pub room_owner: [u8; 24],  // address of the room of the membership claim
 }
 ```
 
@@ -191,8 +191,8 @@ The anchor must name this instance across re-keys, and the verifier takes it fro
 ```rust
 pub fn build_signed_payload_bytes(
     sender: &[u8; 32],            // `key_set_id` of the sender's keys
-    recipient_id: &[u8; 32],      // <-- anchor: `key_set_id` from parameters, binds to this inbox
-    room_owner: &[u8; 32],        // <-- binds to membership claim
+    recipient_id: &[u8; 24],      // <-- anchor: the address from parameters, binds to this inbox
+    room_owner: &[u8; 24],        // <-- binds to membership claim
     timestamp: u64,
     ciphertext: &[u8],
 ) -> Vec<u8> {
@@ -263,8 +263,8 @@ pub fn build_signed_payload_bytes(...) -> Vec<u8> {
     let ct_len: u32 = ciphertext.len().try_into().expect("ct < 4 GiB");
     let mut out = Vec::with_capacity(...);
     out.extend_from_slice(sender);                        // 32 bytes
-    out.extend_from_slice(recipient_id);                  // 32 bytes
-    out.extend_from_slice(room_owner);                    // 32 bytes
+    out.extend_from_slice(recipient_id);                  // 24 bytes
+    out.extend_from_slice(room_owner);                    // 24 bytes
     out.extend_from_slice(&timestamp.to_le_bytes());      // 8 bytes
     out.extend_from_slice(&ct_len.to_le_bytes());         // 4 bytes
     out.extend_from_slice(ciphertext);                    // variable, length-prefixed

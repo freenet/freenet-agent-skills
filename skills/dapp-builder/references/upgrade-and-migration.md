@@ -102,8 +102,10 @@ The whole procedure, start to finish:
    dead.** None of that is part of a routine upgrade, and doing it *causes* the
    loss you were trying to avoid. Recreation — a genuinely new contract instance and
    fresh references — is **only** for a deliberate change of the app's *identity
-   anchor* itself (e.g. rotating a compromised owner key, or standing up a genuinely
-   separate instance), never for a contract or stdlib bump.
+   anchor* itself (e.g. replacing a compromised owner key that is itself the anchor, or standing up a genuinely
+   separate instance), never for a contract or stdlib bump. An address made from the owner's initial
+   key set can keep its place when the keys change (`identity-and-addressing.md` → "Replacing keys
+   later").
 
 ## A New Version Must Accept Old State
 
