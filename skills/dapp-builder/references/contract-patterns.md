@@ -184,7 +184,8 @@ same bytes in a different order.
 
 ```rust
 // Members stored as a set: adding is commutative. Each record is signed by the
-// member it names. `VerifyingKey` is not `Ord`, so key the map on its bytes.
+// member it names. A hybrid key set is about 2 KB, so key the map on its id
+// (`member_id`, under "Cryptographic Verification" below).
 pub struct MembersV1 {
     members: BTreeMap<[u8; 32], SignedMember>,
 }
@@ -193,8 +194,8 @@ impl MembersV1 {
     fn merge(&mut self, other: &MembersV1, params: &RoomParameters) {
         for (key, member) in &other.members {
             // The sender picks the map key and no signature covers it, so check
-            // that it is the key of the member this record names.
-            if *key != member.member_vk.to_bytes() {
+            // that it is the id of the member this record names.
+            if *key != member_id(&member.keys) {
                 continue;
             }
             // Verify from the record and parameters, never from held state:
@@ -208,7 +209,7 @@ impl MembersV1 {
             // because a signer can grind signatures. Where someone else signs,
             // rank by authority first and a digest last.
             match self.members.get(key) {
-                Some(held) if held.signature.to_bytes() >= member.signature.to_bytes() => {}
+                Some(held) if held.signatures.to_bytes() >= member.signatures.to_bytes() => {}
                 _ => { self.members.insert(*key, member.clone()); }
             }
         }
@@ -253,7 +254,7 @@ pub struct MessagesV1 {
 // MessageId includes timestamp for deterministic ordering
 pub struct MessageId {
     timestamp: DateTime<Utc>,
-    author: [u8; 32],  // the key's bytes: `VerifyingKey` is not `Ord`
+    author: [u8; 32],  // `member_id` of the author's keys
     sequence: u32,  // Tie-breaker
 }
 ```
@@ -280,15 +281,15 @@ hash would destroy the timestamp ordering this section is about.
 pub struct ConfigurationV1 {
     value: RoomConfig,
     version: u64,
-    signature: Signature,
+    signatures: SignatureSet,
 }
 
 fn merge(a: &Self, b: &Self) -> Self {
     if a.version > b.version { a.clone() }
     else if b.version > a.version { b.clone() }
     else {
-        // Deterministic tie-breaker (e.g., lexicographic signature)
-        if a.signature.to_bytes() > b.signature.to_bytes() { a.clone() }
+        // Deterministic tie-breaker (e.g., lexicographic signatures)
+        if a.signatures.to_bytes() > b.signatures.to_bytes() { a.clone() }
         else { b.clone() }
     }
 }
@@ -299,24 +300,82 @@ fn merge(a: &Self, b: &Self) -> Self {
 **CRITICAL: Every field in contract state must be covered by a signature.** Contracts run on untrusted peers who can modify state. The contract's `validate_state` checks signatures, but only for fields included in the signing bytes. An unsigned field is effectively world-writable.
 
 ```rust
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+use freenet_crypto::{key_set_id, SignatureSet, VerifyingKeySet, HYBRID_DEFAULT};
+
+// One domain per use. `HYBRID_DEFAULT` is Ed25519 and ML-DSA-65, both required. A member's
+// id covers all their keys, so changing this set gives every member a new id: they must
+// enrol again, and old records need a transition rule.
+const MEMBER_KEYS: &[u8] = b"myapp:member-keys";
+const MEMBER: &[u8] = b"myapp:member";
+const MESSAGE: &[u8] = b"myapp:message";
+
+/// 32 bytes that stand for a member's whole hybrid key set.
+pub fn member_id(keys: &VerifyingKeySet) -> [u8; 32] {
+    key_set_id(MEMBER_KEYS, keys).expect("a non-empty domain is always accepted")
+}
+
+/// The keys must be for exactly the required algorithms, with nothing added.
+fn check_algs(keys: &VerifyingKeySet) -> Result<(), String> {
+    if keys.keys().iter().map(|k| k.alg()).eq(HYBRID_DEFAULT.iter().copied()) {
+        Ok(())
+    } else {
+        Err("wrong set of key algorithms".into())
+    }
+}
+
+#[derive(Clone)]
+pub struct SignedMember {
+    pub keys: VerifyingKeySet,
+    pub signatures: SignatureSet,
+}
+
+impl SignedMember {
+    /// Shows that the holder of these keys asked to join this room. Whether they
+    /// may join (an invitation, a ghost key) is a separate check.
+    pub fn verify(&self, params: &RoomParameters) -> Result<(), String> {
+        check_algs(&self.keys)?;
+        let mut payload = params.room_id.to_vec();
+        payload.extend_from_slice(&member_id(&self.keys)); // binds the whole key set
+        self.keys
+            .verify_exact(HYBRID_DEFAULT, MEMBER, &payload, &self.signatures)
+            .map_err(|e| format!("invalid signature: {e}"))
+    }
+}
 
 pub struct SignedMessage {
     pub content: MessageContent,
-    pub author: VerifyingKey,
-    pub signature: Signature,
+    pub author: [u8; 32],  // `member_id`: state holds each author's keys once
+    pub signatures: SignatureSet,
 }
 
 impl SignedMessage {
-    pub fn verify(&self) -> Result<(), String> {
-        let bytes = self.content.to_bytes();
-        self.author.verify(&bytes, &self.signature)
-            .map_err(|_| "Invalid signature".to_string())
+    /// `author_keys` comes from the verified member record filed under `self.author`.
+    pub fn verify(&self, params: &RoomParameters, author_keys: &VerifyingKeySet) -> Result<(), String> {
+        if member_id(author_keys) != self.author {
+            return Err("these are not the author's keys".into());
+        }
+        let mut payload = params.room_id.to_vec(); // binds the message to this room
+        payload.extend_from_slice(&self.author);    // binds it to the author's whole key set
+        payload.extend_from_slice(&self.content.to_bytes());
+        author_keys
+            .verify_exact(HYBRID_DEFAULT, MESSAGE, &payload, &self.signatures)
+            .map_err(|e| format!("invalid signature: {e}"))
     }
 }
 ```
 
-The example uses Ed25519 alone for brevity. New contracts should verify a hybrid Ed25519 + ML-DSA signature set with algorithm tags; see `cryptography.md`.
+Three things to get right around it:
+
+- **Sign the signer's `key_set_id`, in every signed record.** Each signature in a set covers its own
+  algorithm's key and nothing says which keys belong together. Without the id in the signed bytes,
+  anyone can add a spare key to a member's public key set, or mix two members' sets, and get a new
+  id under which the old signatures still verify. Test both cases for every signed record.
+- **Merge the members before you look up an author's keys**, and drop messages from unknown
+  authors in the cleanup after the union. Otherwise the result depends on which arrived first.
+- **Check the owner's keys against the parameters.** The parameters hold only their `key_set_id`, so
+  `validate_state` compares it with the id of the keys in state before it uses them.
+
+To derive serde's traits on these structs, turn on the crate's `serde` feature.
 
 When adding new fields to signed structs, include them in the signing bytes immediately. If old data has signatures that do not cover the new field, use versioned signatures, and accept the old version only with the new field at its default. A contract cannot tell an old record from a new one shaped to look old, so the default must carry no power.
 
@@ -326,21 +385,25 @@ fn push_field(buf: &mut Vec<u8>, bytes: &[u8]) {
     buf.extend_from_slice(bytes);
 }
 
-// V1 signing bytes (original)
-fn signing_bytes_v1(id: u64, title: &str, content: &str) -> Vec<u8> {
-    let mut buf = b"myapp:item:".to_vec();
-    buf.extend_from_slice(&id.to_le_bytes());
+// One domain per form. `freenet-crypto` signs the domain with its length in front, so a
+// v1 signature never verifies as v2. If you frame signed bytes yourself, tags must be
+// prefix-free: with `myapp:item:` and `myapp:item:v2:`, a crafted v1 could equal a v2.
+const ITEM_V1: &[u8] = b"myapp:item";
+const ITEM_V2: &[u8] = b"myapp:item2";
+
+// V1 payload (original)
+fn payload_v1(id: u64, title: &str, content: &str) -> Vec<u8> {
+    let mut buf = id.to_le_bytes().to_vec();
     push_field(&mut buf, title.as_bytes());
     push_field(&mut buf, content.as_bytes());
     buf
 }
 
-// V2 signing bytes. Tags must be prefix-free, and `myapp:item:` and `myapp:item2:`
-// are: with a tag like `myapp:item:v2:`, a crafted v1 could equal a v2. V2 also
-// binds `room_id` from the parameters, which names this instance across re-keys.
-fn signing_bytes_v2(room_id: &[u8; 32], id: u64, title: &str, content: &str, order: u32) -> Vec<u8> {
-    let mut buf = b"myapp:item2:".to_vec();
-    buf.extend_from_slice(room_id);
+// V2 adds `order`. It also binds two things from the parameters: `room_id`, which names
+// this instance across re-keys, and the signer's id, here the owner's.
+fn payload_v2(params: &RoomParameters, id: u64, title: &str, content: &str, order: u32) -> Vec<u8> {
+    let mut buf = params.room_id.to_vec();
+    buf.extend_from_slice(&params.owner_id);
     buf.extend_from_slice(&id.to_le_bytes());
     push_field(&mut buf, title.as_bytes());
     push_field(&mut buf, content.as_bytes());
@@ -349,32 +412,37 @@ fn signing_bytes_v2(room_id: &[u8; 32], id: u64, title: &str, content: &str, ord
 }
 
 // V2 sorts above V1, so ranking on this enum prefers the newer form.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum SignedForm { V1, V2 }
 
-fn verify(&self, id: u64, params: &RoomParameters) -> Result<SignedForm, String> {
-    let owner = &params.owner_verifying_key;
-    let v2 = signing_bytes_v2(&params.room_id, id, &self.title, &self.content, self.order);
-    if owner.verify(&v2, &self.signature).is_ok() {
-        return Ok(SignedForm::V2);
+impl SignedItem {
+    // `owner` is the key set in state, already checked against `params.owner_id`.
+    fn verify(&self, id: u64, params: &RoomParameters, owner: &VerifyingKeySet) -> Result<SignedForm, String> {
+        let v2 = payload_v2(params, id, &self.title, &self.content, self.order);
+        if owner.verify_exact(HYBRID_DEFAULT, ITEM_V2, &v2, &self.signatures).is_ok() {
+            return Ok(SignedForm::V2);
+        }
+        // A v1 signature does not cover `order`, so a v1 record must hold its default.
+        if self.order != 0 {
+            return Err("v1 signature cannot authorize a non-default order".into());
+        }
+        let v1 = payload_v1(id, &self.title, &self.content);
+        owner
+            .verify_exact(HYBRID_DEFAULT, ITEM_V1, &v1, &self.signatures)
+            .map(|_| SignedForm::V1)
+            .map_err(|e| format!("invalid signature: {e}"))
     }
-    // A v1 signature does not cover `order`, so a v1 record must hold its default.
-    if self.order != 0 {
-        return Err("v1 signature cannot authorize a non-default order".into());
-    }
-    let v1 = signing_bytes_v1(id, &self.title, &self.content);
-    owner.verify(&v1, &self.signature)
-        .map(|_| SignedForm::V1)
-        .map_err(|e| format!("invalid signature: {e}"))
-}
 
-// The merge keeps the higher rank for one id, whichever arrives first.
-fn rank(&self, form: SignedForm) -> (SignedForm, [u8; 64]) {
-    (form, self.signature.to_bytes())
+    // The merge keeps the higher rank for one id, whichever arrives first.
+    fn rank(&self, form: SignedForm) -> (SignedForm, Vec<u8>) {
+        (form, self.signatures.to_bytes())
+    }
 }
 ```
 
-Both forms stay valid, so the merge has to rank them.
+Both forms stay valid, so the merge has to rank them. Here both are hybrid. If the old form is
+Ed25519 alone, accepting it lets anyone who breaks Ed25519 write "old" records: see
+`cryptography.md` → "Apps already live on Ed25519 or X25519 alone".
 
 **Write a test for every signed field** that verifies tampering with it causes verification to fail.
 
@@ -440,7 +508,7 @@ Parameters are fixed at contract creation and determine the contract's identity:
 ```rust
 #[derive(Serialize, Deserialize)]
 pub struct RoomParameters {
-    pub owner_verifying_key: VerifyingKey,
+    pub owner_id: [u8; 32],  // `key_set_id` of the owner's keys, which live in state
     pub room_id: [u8; 32],
 }
 
@@ -455,17 +523,15 @@ anything you put here. Shipping a parameter you intend to fill in afterwards is 
 permanent defect that is only discovered when someone tries. A marketplace shipped
 an empty trusted-bridge list meaning to configure it post-launch; every store
 created under it is permanently unable to accept payment. Anything mutable belongs
-in *state*, gated by a signature, with the parameter holding only the key that
-authorizes the change.
+in *state*, gated by a signature, with the parameter holding only the id
+of the keys that authorize the change.
 
 **Keep parameters small.** Every client must carry the exact parameter bytes to
 GET/PUT/subscribe an instance, and the parameters often become the basis of a
-user-facing identifier. Embedding a full `VerifyingKey` is fine for 32-byte
-elliptic-curve keys (River does this), but bad for large keys — post-quantum
-public keys run to kilobytes. When the key is large, or when users need a short
-shareable "address", store only a short hash of the key in parameters and put
-the full key in state, with `validate_state` checking that the key hashes to the
-parameter. See `identity-and-addressing.md` for the full pattern.
+user-facing identifier. Post-quantum public keys run to kilobytes, so store only a
+hash of the key set in parameters and put the full keys in state, with
+`validate_state` checking that they hash to the parameter. Older contracts, River's
+among them, embed a 32-byte Ed25519 key directly; do not copy that. See `identity-and-addressing.md` for the full pattern.
 
 ## WASM Environment
 

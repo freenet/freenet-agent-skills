@@ -1,9 +1,13 @@
 # Facade Contract Pattern — Moving an Audience to a Different Contract
 
 > Read `web-container-contract.md` first. You probably do not need this. Ordinary
-> releases are in-place state updates at a permanent address
+> releases are in-place state updates at the same address
 > (`fdev website update`), so a facade adds a second contract, a second signing
 > key, a loader page and a navigation hop to solve nothing.
+
+> Do not build one for the planned move to post-quantum keys. A facade is itself trusted
+> through an Ed25519 key in its address, so it would have to move too. See
+> `web-container-contract.md` → "The planned move to post-quantum keys".
 
 ## When this pattern is actually justified
 

@@ -105,17 +105,22 @@ not present it as an official Freenet client without the Freenet Project's appro
 
 14. Use hybrid post-quantum crypto from the first release. Encrypt to X25519 + ML-KEM, never
     X25519 alone, because contract state is public and can be recorded now and decrypted later.
-    Sign with Ed25519 + ML-DSA, verifying both. Tag every key, signature and ciphertext with its
-    algorithm, and put a hash of the key set in parameters rather than the keys, which are
-    kilobytes (`cryptography.md`, `identity-and-addressing.md`).
+    Sign with Ed25519 + ML-DSA, verifying both, never Ed25519 alone: in December 2026 the US
+    government asked for accelerated migration away from it, citing new mathematical results, so
+    the risk no longer waits for a quantum computer. Never use DSA or pairings (BLS, BBS, Groth16,
+    KZG). If the app is already live on Ed25519 or X25519 alone, plan its move now. Tag every key,
+    signature and ciphertext with its algorithm, and put a hash of the key set in parameters
+    rather than the keys, which are kilobytes (`cryptography.md`, `identity-and-addressing.md`).
 
 **Publishing and the UI**
 
-15. A webapp's URL is permanent while the publisher key and container WASM stay the same. Decide
-    pin or float before the first publish; see `web-container-contract.md` → "What *does* move the
-    URL". `fdev website init` once, then `fdev website publish` or `update` for each release. Do
-    not build a redirect contract. Back up the signing key on day one: lose it and the site is
-    frozen forever.
+15. A webapp's URL stays the same across releases while the publisher key and container WASM do.
+    The container is Ed25519 only, so expect one planned move of every webapp to a new address
+    (freenet-core#6568); keep using `fdev website` until then. Decide pin or float before the
+    first publish; see `web-container-contract.md` → "What *does* move the URL". `fdev website
+    init` once, then `fdev website publish` or `update` for each release. Do not build
+    a redirect contract. Back up the signing key on day one: lose it and the site is frozen
+    forever.
 16. Vendor stylesheets, fonts and scripts. The gateway's same-origin CSP blocks CDNs in
     production even though they work under `dx serve` and `vite dev`.
 17. Drive the UI in a real browser from the first screen, asserting the console in every flow:
@@ -147,7 +152,7 @@ All paths are under `references/`.
 | Make a merge lawful by construction; caps, removals, work bounds, summary distinctness | `merge-law-compliance.md` |
 | Signatures, replay protection, time, related contracts, tombstones, illegal-material removal, user reports, caps, state size, wire-format stability | `state-authorization-patterns.md` |
 | User-facing identifiers | `identity-and-addressing.md` |
-| Which algorithms to use (post-quantum, hybrids, algorithm tags, sizes, crates) | `cryptography.md` |
+| Which algorithms to use (post-quantum, hybrids, algorithm tags, sizes, crates); moving a live app off Ed25519 or X25519 alone | `cryptography.md` |
 | Stopping floods of keys: ghost keys and proof-of-work | `sybil-resistance.md` |
 | Write a delegate: messages, secrets, permissions, background runs | `delegate-patterns.md` |
 | Carry delegate secrets across a re-key | `delegate-migration.md` |

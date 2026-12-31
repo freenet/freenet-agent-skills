@@ -10,6 +10,9 @@ missing it is expensive: developers who assume the URL rotates go and build a
 redirect/pointer contract to paper over a problem that does not exist. If you are
 about to write one, read this page first.
 
+**One planned exception:** a single future move to post-quantum keys will change every
+webapp's URL. See "The planned move to post-quantum keys" below.
+
 ## Why the URL doesn't move
 
 A contract key is `BLAKE3(BLAKE3(wasm) || params)`. For a web container:
@@ -36,8 +39,8 @@ which does *not* look at signatures at all. Neither is self-securing; the pair i
 sound only because the node runs `validate_state` on the update path too. If you
 fork a container contract, do not assume `update_state` is guarding anything.
 
-Net effect: whoever holds the signing key can replace the site's content forever,
-at one permanent address.
+Net effect: whoever holds the signing key can replace the site's content at the same
+address, release after release.
 
 River is the standing proof. Its UI has lived at
 `raAqMhMG7KUpXBU2SxgCQ3Vh4PYjttxdSWd9ftV7RLv` across many dozens of releases,
@@ -130,14 +133,15 @@ overflow `u32` in 2106.
 
 ## What *does* move the URL (and how to not let it)
 
-Only two things, neither of which is a UI release:
+Only two things, neither of which is a UI release (the planned post-quantum move below
+changes both at once):
 
 1. **The container WASM changes.** A newer `fdev` may embed a newer
    `website_contract.wasm`, which re-keys. `--contract-wasm <path>` lets you keep
    publishing against the exact container artifact your site was created with.
 
-   **This is a genuine trade-off, not a free win.** Pinning buys a permanently
-   stable address and costs you a frozen third-party contract implementation: the
+   **This is a genuine trade-off, not a free win.** Pinning keeps your
+   address from moving by accident and costs you a frozen third-party contract implementation: the
    upstream container has already changed several times, and a pinned copy can
    never receive fixes to `validate_state` / `update_state` / `summarize_state` /
    `get_state_delta` — including the summary/delta path that governs how your
@@ -184,6 +188,32 @@ Treat the key like a CA root, before your first publish:
   dir, so on macOS it is `~/Library/Application Support/freenet/website-keys/`,
   not `~/.config`. Backing up the wrong path is indistinguishable from having a
   backup until the day you need it.
+
+## The planned move to post-quantum keys
+
+The container trusts one Ed25519 key, and that key is half of the address. Anyone who could
+forge Ed25519 signatures could replace your UI for every user, and the replacement could then
+talk to your app's delegate. `cryptography.md` explains why Ed25519 alone is no longer enough.
+The container cannot check a second signature, so the fix is a new shared container with a
+hybrid key, and **every existing webapp's URL will change once when it moves**. The design is in
+freenet-core#6568 and the order of work in freenet-core#6561. There is no date yet.
+
+Until it ships:
+
+- **Keep publishing with `fdev website`.** The shared replacement is meant to cover its sites too.
+- **Do not build your own container, redirect or facade for this move.** Each one is another
+  contract to migrate, and no redirect from an old container has been tested yet, so do not tell
+  users that old links will forward.
+- **Keep the old key safe.** You will need it to vouch for the new address.
+- **Keep a list of every place that holds your URL or contract id:** docs, share links, DNS records,
+  directories, other apps. Do not put it in contract parameters.
+- **Plan for your delegate to accept a second web app id.** Delegates usually separate secrets by the
+  calling web app's contract id (`delegate-patterns.md`), so a UI at a new address sees an empty
+  store until the delegate also accepts the new id and gives it the secrets stored under the old one.
+  Allow that exact id once it is known, never any caller. Ship that delegate, and let it copy the
+  secrets, while users still open the old address. Drop the old id once they have moved, because a
+  forged UI at the old address could still use it. Each of these changes re-keys the delegate, so
+  carry its secrets forward (`delegate-migration.md`).
 
 ## Rehearse before your first production publish
 
@@ -298,7 +328,8 @@ nothing and costs a second contract, a second signing key, a loader page and a
 navigation hop. The one narrow case for indirection is moving an existing
 audience to a **different contract**: a container-WASM migration you cannot
 avoid with `--contract-wasm`, or a publisher-key rotation. That is a rare,
-deliberate event; see `facade-pattern.md`.
+deliberate event; see `facade-pattern.md`. The planned post-quantum move above is
+not a reason to build one now.
 
 ## This does not make your *data* contracts stable
 

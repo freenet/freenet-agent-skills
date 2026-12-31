@@ -4,7 +4,8 @@ Patterns for contract state contributed by several parties, or controlled by one
 
 ## Authentication Patterns
 
-Every field in contract state must be authorized somehow. Two patterns cover most cases:
+Every field in contract state must be authorized somehow. Two patterns cover most cases.
+`SignatureSet` is the hybrid Ed25519 + ML-DSA set from `freenet-crypto` (`cryptography.md`).
 
 ### Per-Item Signatures
 
@@ -17,11 +18,11 @@ pub struct Inbox {
 }
 
 pub struct InboxMessage {
-    pub sender: MemberId,
+    pub sender: [u8; 32],  // `key_set_id` of the sender's keys
     pub timestamp: u64,
     pub ciphertext: Vec<u8>,
-    pub signature: Signature,  // sender signs canonical bytes of the message
-    pub room_owner: MemberId,  // names the room of the membership claim
+    pub signatures: SignatureSet,  // sender signs canonical bytes of the message
+    pub room_owner: [u8; 32],  // names the room of the membership claim
 }
 ```
 
@@ -41,8 +42,9 @@ pub struct Inbox {
 
 pub struct AuthorizedRecipientState {
     pub state: RecipientState,
-    /// Recipient's signature over canonical bytes of `state`.
-    pub signature: Signature,
+    /// Recipient's signatures over an instance anchor, the recipient's
+    /// `key_set_id` and canonical bytes of `state`.
+    pub signatures: SignatureSet,
 }
 
 pub struct RecipientState {
@@ -181,15 +183,16 @@ Bind an anchor in the bytes covered by every signature. Without one, a signed pa
 
 The anchor must name this instance across re-keys, and the verifier takes it from parameters, never from the record. If the record also carries it as a field, the verifier compares that field against the parameters.
 
-- A signer's own key never counts: Ed25519 already binds it.
+- A signer's own key or id never counts: it says who signed, not where the record belongs. Sign it as
+  well, for the reason under "Bind All Relevant Context".
 - An owner key counts only if the parameters are that key alone. An app-chosen id in the parameters is the general form.
 - Never bind a `ContractInstanceId`. It moves on every re-key, so every record would fail verification under the successor.
 
 ```rust
 pub fn build_signed_payload_bytes(
-    sender: MemberId,
-    recipient_vk: &VerifyingKey,  // <-- anchor: from parameters, binds to this inbox
-    room_owner: MemberId,         // <-- binds to membership claim
+    sender: &[u8; 32],            // `key_set_id` of the sender's keys
+    recipient_id: &[u8; 32],      // <-- anchor: `key_set_id` from parameters, binds to this inbox
+    room_owner: &[u8; 32],        // <-- binds to membership claim
     timestamp: u64,
     ciphertext: &[u8],
 ) -> Vec<u8> {
@@ -259,9 +262,9 @@ Use a fixed manual byte layout for the bytes that signatures cover:
 pub fn build_signed_payload_bytes(...) -> Vec<u8> {
     let ct_len: u32 = ciphertext.len().try_into().expect("ct < 4 GiB");
     let mut out = Vec::with_capacity(...);
-    out.extend_from_slice(&sender.to_le_bytes());        // fixed-length
-    out.extend_from_slice(recipient_vk.as_bytes());       // 32 bytes
-    out.extend_from_slice(&room_owner.to_le_bytes());     // fixed-length
+    out.extend_from_slice(sender);                        // 32 bytes
+    out.extend_from_slice(recipient_id);                  // 32 bytes
+    out.extend_from_slice(room_owner);                    // 32 bytes
     out.extend_from_slice(&timestamp.to_le_bytes());      // 8 bytes
     out.extend_from_slice(&ct_len.to_le_bytes());         // 4 bytes
     out.extend_from_slice(ciphertext);                    // variable, length-prefixed
@@ -281,7 +284,7 @@ records. Always `len_le_u32 || bytes`.
 
 The signed bytes should commit to:
 
-- **Sender identity** (cryptographically redundant with using sender's VK to verify, but explicit binding removes ambiguity and matches River's other signed structs).
+- **Sender identity**, as the `key_set_id` of the sender's keys. With a hybrid key set this is required: each signature binds only its own algorithm's key, so without the id anyone can add a key to a public set, or mix two sets, and make a new identity under which existing signatures still verify. (With a single key it is redundant but harmless.)
 - **Instance anchor** from the parameters, never a `ContractInstanceId` (prevents cross-instance replay; see "Cross-Context Binding").
 - **Logical scope** (e.g., `room_owner`, which prevents membership-claim swap).
 - **Timestamp** (replay window for new admissions).
@@ -531,7 +534,7 @@ untrusted input. A test asserting `V1` rejects tampering says nothing about `V0`
 The host enforces `MAX_STATE_SIZE = 50 MiB` as a hard correctness backstop — a PUT/UPDATE that would exceed it is rejected outright. Plan caps so worst-case state fits with margin:
 
 - Per-item cap × max-items + envelope overhead ≤ 50 MiB.
-- Including auth metadata (signatures are 64 bytes, VKs 32 bytes, etc.).
+- Including auth metadata (for Ed25519 + ML-DSA-65, a signature set is about 3.4 KB and a key set about 2 KB; see `cryptography.md` → "Sizes").
 - Including any tombstone/log structures.
 
 **A count cap is not a size bound.** `MAX_ITEMS = 1000` bounds nothing if an item

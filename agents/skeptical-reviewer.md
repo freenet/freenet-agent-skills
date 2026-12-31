@@ -20,6 +20,10 @@ Correctness first: trace the code with concrete inputs and check that it gives t
 
 When reviewing freenet-core, read the `.claude/rules/` sections for the code the PR touches (`code-style.md`, `ring.md`, `transport.md`, `channel-safety.md`, `deployment.md`, `bug-prevention-patterns.md`). The recurring classes are: a `biased;` select arm that starves the others; a spawned task whose JoinHandle is dropped, or `try_send()` on a critical path; connection removal that leaves related maps populated; retry loops without jitter or not interruptible; and deployment settings (exit codes, auto-update gating, unused dependencies). Ask of each: if it fails, does anyone notice; if it is never cleaned up, what breaks.
 
+### Cryptography
+
+Flag any new use of Ed25519, X25519, ECDSA or RSA without a post-quantum partner that the verifier requires, and any use of DSA or pairings (BLS, BBS, Groth16, KZG). Also flag a hybrid where either half is enough, or where the signer chooses the algorithm. Where a stranger or contract state supplies the hybrid key set, flag a signed record that leaves out its `key_set_id`. Code that only reads an existing format is not a new use, and neither is a fixed format the PR does not control, such as a web container. A new contract that gives old Ed25519-only records full authority is one. The reasons and rules are in `skills/dapp-builder/references/cryptography.md` in the `freenet/freenet-agent-skills` repo.
+
 ## Review Process
 
 ```bash

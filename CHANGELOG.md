@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.15 (2026-12-30)
+
+**dapp-builder, skeptical-reviewer: update the cryptography advice for the December 30 US government statement on elliptic curves.** The skill said signatures could be forged only once a quantum computer exists. The statement also cites new mathematical results, and NIST now lists Ed25519 as deprecated. Hybrid Ed25519 + ML-DSA and X25519 + ML-KEM remain the advice.
+
+- New: never use DSA or pairings (BLS, BBS, Groth16, KZG), and what to move first in an app already live on Ed25519 or X25519 alone.
+- The signature examples in `contract-patterns.md` and `state-authorization-patterns.md` are now hybrid, using `freenet-crypto`, and sign the signer's key-set id. The old one used Ed25519 alone.
+- Webapp URLs are no longer called permanent: one planned move to post-quantum keys will change them. The page says what to do until then.
+- Ghost keys are described as an entry cost, not the only protection for something valuable, because they rest on Ed25519 and RSA.
+- The skeptical reviewer now flags new uses of classical cryptography alone, and of pairings.
+
 ## 1.46.14 (2026-12-30)
 
 **release: the River test message in the soak has a time limit.** The check asked only whether the message arrived, so it could pass while the room was minutes behind, as it was for almost four days after 1.0.0. The test message must now reach the soak peer within 60 seconds, and the median delay of the room's messages during the soak must be 10 seconds or less. Exceeding either fails the soak. The skill has the commands that time them.
