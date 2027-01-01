@@ -1,6 +1,6 @@
 ---
 name: release
-description: Orchestrate a new freenet-core release. Runs the MANDATORY pre-cut gates (no concurrent cut, auto-update updater diff + canary suites, a 30-minute real-NAT soak of the exact ship SHA, a telemetry baseline), then determines the version, confirms with the user, triggers the release pipeline via GitHub Actions, and monitors telemetry through the 0-4h auto-update stagger. Use when the user says "do a release", "new release", "cut a release", "release", or "/release".
+description: Orchestrate a new freenet-core release. Runs the MANDATORY pre-cut gates (no concurrent cut, auto-update updater diff + canary suites, no untriaged security advisories, a 30-minute real-NAT soak of the exact ship SHA, a telemetry baseline), then determines the version, confirms with the user, triggers the release pipeline via GitHub Actions, and monitors telemetry through the 0-4h auto-update stagger. Use when the user says "do a release", "new release", "cut a release", "release", or "/release".
 license: LGPL-3.0
 ---
 
@@ -50,7 +50,7 @@ gh pr list --repo freenet/freenet-core --state open --search 'build: release in:
 
 Coordinate first. **Re-run these checks immediately before Step 2**: the soak takes 30+ minutes, and the state can change during it.
 
-### P1: Auto-update is not broken (updater diff + BOTH canary suites), plus the River legacy-delegate gate
+### P1: Auto-update is not broken (updater diff + BOTH canary suites), plus the River legacy-delegate gate and the security-advisory check
 
 Auto-update is the highest-consequence subsystem in a release because a peer's update path has only one leg. Every stage of it is the binary being replaced. A broken updater therefore **cannot be recovered in the field**: the affected cohort never self-heals and has to be fixed by hand. v0.2.120/v0.2.121 (#5221) did exactly this and went unnoticed for two releases. Answer "is auto-update safe?" with commands, not from memory, and not from the fact that CI is green.
 
@@ -116,6 +116,21 @@ It hash-verifies each old chat-delegate WASM from River history against `legacy_
 - **1**: an old delegate no longer works on this core. **Blocks the cut.** Read the failure lines: `host error:` or `HASH MISMATCH` means a real break (core, stdlib or wasmtime), so tell Ian users' rooms are at risk; `storage:`, `runtime:` or `store_delegate:` errors mean the harness needs fixing against this core (as for exit 2).
 - **2**: setup failed; read the `SETUP ERROR` line (missing `b3sum`, shallow clone, fetch failure, manifest guard); the usual cause after a core refactor is that the harness does not build against this core (the gate injects a test into core's internal test module). This is NOT a pass and NOT a reason to skip: fix `scripts/legacy-delegate-gate/` in River against this core, re-run, and only proceed on exit 0.
 
+**Step 5: no untriaged security advisory in the ship SHA.** Run this before the soak, because a fix changes the ship SHA, and **again just before P4**, because advisories appear daily. It needs `cargo-audit` and `jq`. The accepted advisories are read from the checkout you run it in, so use a fresh worktree of `origin/main`, not a checkout that may be behind:
+
+```bash
+A=<absolute path of a new scratch dir>   # $R and $SHIP from step 1; for the re-run, $SHIP is the SHA you soaked
+git -C "$R" fetch -q origin && git -C "$R" worktree add --detach "$A" origin/main && cd "$A" &&
+  { rc=0; scripts/rustsec-watch.sh list "$SHIP" || rc=$?; echo "advisory check: exit $rc"; }
+cd "$R" && git worktree remove "$A"
+```
+
+- **Exit 0**: clear.
+- **Exit 1**: each row is an advisory that nobody has accepted, or whose acceptance has expired. Triage every row as freenet-core `docs/security-advisories.md` says, before you ask for approval. Tell the maintainer **privately** about any that affects us and is not fixed in `$SHIP`; they decide whether this release waits for the fix. If a fix goes in first, pick the new `origin/main` HEAD as `$SHIP` and start again from P0. Accepting an advisory on `main` does not change `$SHIP`.
+- **Any other exit, or no `advisory check:` line**: it could not check. Find out why and run it again. Never treat this as clear.
+
+**Keep the output private**: no issue, PR, commit message, CI log, changelog or chat room. That an advisory affects Freenet is not public until a release with the fix is out.
+
 ### P2: Real-NAT pre-release soak of the exact ship SHA (30 minutes)
 
 Unit, simulation and CI tests miss regressions that only real subscription and UPDATE traffic over a NAT link surface. Examples are the #4345 GET-stream-assembly failures, connection-teardown bugs and log spam. All of the following are required:
@@ -143,7 +158,7 @@ Unit, simulation and CI tests miss regressions that only real subscription and U
 - **Subscribe/UPDATE test message, with a time limit.** Time every message that reaches the soak peer. First wait until the soak peer has at least 3 ring connections, or the test measures how long the node took to join the network. If it does not get there within about 10 minutes, the check fails. Use `fdev diagnostics` as below: `fdev query` also lists gateway links that are not in the ring yet, and the River room check can pass from the node's saved state. Then start the stream and leave it running for the rest of the soak:
 
   ```bash
-  # ROOM_VK: see Step 5. NODE: the WebSocket URL of the SOAK PEER's node, not riverctl's default (the node on this machine).
+  # ROOM_VK: see "Step 5: River Compatibility Smoke Test". NODE: the WebSocket URL of the SOAK PEER's node, not riverctl's default (the node on this machine).
   fdev --node-url "$NODE" diagnostics | grep 'Active connections'    # ring connections (printed twice): wait for 3 or more
 
   # riverctl must already be a member of the room.
@@ -198,7 +213,7 @@ From 0.2.178 telemetry is opt-in, so only nodes whose operators turned it on rep
 
 ### P4: Report the gates and confirm
 
-Before Step 2, tell the user which gates ran and what each returned: P0-P3 (including the River legacy-delegate gate), plus the soak SHA, `--version` output, soak duration, room result, and message delays (the test message, the median and the number timed). "CI is green" is not an answer to "did we break auto-update". The canary suites and the soak answer that, and they are different signals. Then confirm the version and changelog (Step 1).
+Before Step 2, tell the user which gates ran and what each returned: P0-P3 (including the River legacy-delegate gate and the re-run of the security-advisory check), plus the soak SHA, `--version` output, soak duration, room result, and message delays (the test message, the median and the number timed). "CI is green" is not an answer to "did we break auto-update". The canary suites and the soak answer that, and they are different signals. Then confirm the version and changelog (Step 1).
 
 ## Arguments
 
@@ -472,6 +487,7 @@ A published release cannot be rolled back across the network: the release-agent 
 The release is complete when all of these hold:
 
 - ✓ P0-P4 passed and were reported **before** the trigger, and the soak covered the exact ship SHA for 30 minutes
+- ✓ the security-advisory check, re-run just before P4, exited 0, or every advisory it listed was triaged and the maintainer was told privately about any that affects us
 - ✓ the `release.yml` workflow succeeded, AND the tag's `cross-compile.yml` run succeeded, including Gate A and Gate B
 - ✓ the dispatch's `ship_sha` was the soaked SHA, and the tag's commit is that SHA plus version files only (`wait_for_ci` checks this before tagging)
 - ✓ crates.io shows the new version for both `freenet` and `fdev`
