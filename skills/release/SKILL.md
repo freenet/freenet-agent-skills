@@ -119,14 +119,14 @@ It hash-verifies each old chat-delegate WASM from River history against `legacy_
 **Step 5: no untriaged security advisory in the ship SHA.** Run this before the soak, because a fix changes the ship SHA, and **again just before P4**, because advisories appear daily. It needs `cargo-audit` and `jq`. The accepted advisories are read from the checkout you run it in, so use a fresh worktree of `origin/main`, not a checkout that may be behind:
 
 ```bash
-A=<new scratch dir>                  # $R and $SHIP from step 1
+A=<absolute path of a new scratch dir>   # $R and $SHIP from step 1; for the re-run, $SHIP is the SHA you soaked
 git -C "$R" fetch -q origin && git -C "$R" worktree add --detach "$A" origin/main && cd "$A" &&
-  { scripts/rustsec-watch.sh list "$SHIP"; echo "advisory check: exit $?"; }
+  { rc=0; scripts/rustsec-watch.sh list "$SHIP" || rc=$?; echo "advisory check: exit $rc"; }
 cd "$R" && git worktree remove "$A"
 ```
 
 - **Exit 0**: clear.
-- **Exit 1**: each row is an advisory that nobody has accepted. Triage every row as freenet-core `docs/security-advisories.md` says, before you ask for approval. Tell the maintainer **privately** about any that affects us and is not fixed in `$SHIP`; they decide whether this release waits for the fix. If a fix goes in first, pick the new `origin/main` HEAD as `$SHIP` and start again from P0. Accepting an advisory on `main` does not change `$SHIP`.
+- **Exit 1**: each row is an advisory that nobody has accepted, or whose acceptance has expired. Triage every row as freenet-core `docs/security-advisories.md` says, before you ask for approval. Tell the maintainer **privately** about any that affects us and is not fixed in `$SHIP`; they decide whether this release waits for the fix. If a fix goes in first, pick the new `origin/main` HEAD as `$SHIP` and start again from P0. Accepting an advisory on `main` does not change `$SHIP`.
 - **Any other exit, or no `advisory check:` line**: it could not check. Find out why and run it again. Never treat this as clear.
 
 **Keep the output private**: no issue, PR, commit message, CI log, changelog or chat room. That an advisory affects Freenet is not public until a release with the fix is out.
@@ -158,7 +158,7 @@ Unit, simulation and CI tests miss regressions that only real subscription and U
 - **Subscribe/UPDATE test message, with a time limit.** Time every message that reaches the soak peer. First wait until the soak peer has at least 3 ring connections, or the test measures how long the node took to join the network. If it does not get there within about 10 minutes, the check fails. Use `fdev diagnostics` as below: `fdev query` also lists gateway links that are not in the ring yet, and the River room check can pass from the node's saved state. Then start the stream and leave it running for the rest of the soak:
 
   ```bash
-  # ROOM_VK: see Step 5. NODE: the WebSocket URL of the SOAK PEER's node, not riverctl's default (the node on this machine).
+  # ROOM_VK: see "Step 5: River Compatibility Smoke Test". NODE: the WebSocket URL of the SOAK PEER's node, not riverctl's default (the node on this machine).
   fdev --node-url "$NODE" diagnostics | grep 'Active connections'    # ring connections (printed twice): wait for 3 or more
 
   # riverctl must already be a member of the room.
