@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.46.17 (2027-01-01)
+
+**release: check for untriaged security advisories before asking for approval.** P1 has a new step 5: run freenet-core's `scripts/rustsec-watch.sh list <ship SHA>` from up-to-date `main` before the soak, and again just before P4. Each advisory it lists must be triaged first, and a check that could not run never counts as clear. The output stays private.
+
 ## 1.46.16 (2026-12-31)
 
 **dapp-builder: addresses are 24 bytes and cover the whole key set.** `identity-and-addressing.md` recommended 16 bytes. That stops anyone matching an existing address, but about 2^64 work makes two key sets for one address of your own, and then nodes can disagree about who the owner is. The address is now the first 24 bytes (at most 33 base58 characters) of `key_set_id` over the identity's first key set, and the contract parameter is the same 24 bytes, so a link is enough to find the contract.
